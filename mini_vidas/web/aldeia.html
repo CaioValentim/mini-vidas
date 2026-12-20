@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O Viajante de 2026 — Ashford, 1326–1375</title>
+<meta name="claude:search" content="Animação em pixel art, estilo RPG de visão de cima, de uma simulação de 50 anos de quatro aldeias medievais, uma delas visitada por um viajante do tempo vindo de 2026. Dá para tocar, pausar, avançar a linha do tempo, ouvir a narração por voz, clicar nos moradores e comparar as aldeias em gráficos.">
+<style>
+  :root { --win:#141c36f0; --edge:#efe4c4; --edge2:#3c4c80; --ink:#f4efe0; --ink2:#b9b4a4; --gold:#f2c14e;
+          --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --surface:#191919; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0b0f1e; color:var(--ink);
+    font-family: "Lucida Console", "Consolas", "Courier New", monospace; font-size:13px; }
+  canvas#mundo { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; cursor:grab; }
+  canvas#mundo.drag { cursor:grabbing; }
+  .win { background:var(--win); border:3px solid var(--edge); border-radius:6px;
+    box-shadow: inset 0 0 0 2px var(--edge2), 0 4px 0 #0008; }
+  button { font:inherit; color:var(--ink); background:#26345f; border:2px solid var(--edge); border-radius:4px;
+    padding:4px 9px; cursor:pointer; box-shadow: inset 0 -3px 0 #0006; }
+  button:hover { background:#34477f; } button.on { background:#8a5a14; border-color:var(--gold); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  select { font:inherit; background:#26345f; color:var(--ink); border:2px solid var(--edge); border-radius:4px; padding:3px; max-width:190px; }
+  #topo { position:absolute; left:10px; top:10px; right:10px; display:flex; gap:10px; align-items:center; padding:7px 10px; flex-wrap:wrap; }
+  #topo .titulo { font-weight:bold; letter-spacing:1px; color:var(--gold); text-shadow:2px 2px 0 #000; }
+  #data { font-size:20px; font-weight:bold; text-shadow:2px 2px 0 #000; min-width:250px; }
+  #ano { color:var(--ink2); }
+  .grupo { display:flex; gap:4px; align-items:center; }
+  .sep { flex:1; }
+  #linha { position:absolute; left:10px; right:380px; bottom:10px; padding:8px 12px 6px; }
+  #linha input { width:100%; accent-color:var(--gold); }
+  #marcas { position:relative; height:12px; margin-top:-2px; }
+  #marcas i { position:absolute; top:0; width:3px; height:10px; border-radius:1px; cursor:pointer; }
+  #legenda { position:absolute; left:10px; right:380px; bottom:76px; display:flex; justify-content:center; pointer-events:none; }
+  #legenda .win { max-width:860px; padding:10px 16px; font-size:15px; line-height:1.45; pointer-events:auto; display:none; }
+  #legenda .quem { color:var(--gold); font-size:11px; letter-spacing:2px; text-transform:uppercase; margin-bottom:3px; }
+  #legenda .quem.d { color:#8fd0ff; }
+  #painel { position:absolute; right:10px; top:66px; bottom:10px; width:360px; display:flex; flex-direction:column; }
+  #abas { display:flex; gap:3px; padding:6px 6px 0; }
+  #abas button { flex:1; padding:5px 2px; font-size:12px; }
+  #conteudo { flex:1; overflow:auto; padding:10px 12px; }
+  #conteudo h3 { margin:6px 0; color:var(--gold); font-size:14px; letter-spacing:1px; }
+  .kv { display:grid; grid-template-columns: 1fr auto; gap:2px 10px; }
+  .kv span:nth-child(odd) { color:var(--ink2); }
+  .card { border:2px solid #3c4c80; border-radius:5px; padding:8px; margin-bottom:9px; background:#0c1226; }
+  .card .nome { font-weight:bold; display:flex; align-items:center; gap:6px; }
+  .dot { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .tag { font-size:10px; padding:1px 5px; border-radius:3px; margin-left:4px; font-weight:bold; }
+  .tag.fome { background:#f18a59; color:#191919; } .tag.peste { background:#dc3c3d; color:#fff; }
+  .tag.guerra { background:#fbb315; color:#191919; } .tag.livre { background:#0aac23; color:#fff; }
+  .vida { margin:6px 0 0; padding-left:16px; color:#d9d2bd; font-size:12px; }
+  .vida li { margin-bottom:2px; }
+  .diario { background:#efe0b8; color:#3a2a14; border-radius:4px; padding:8px 10px; margin-bottom:7px; font-family: Georgia, serif; font-size:13px; line-height:1.4; box-shadow: inset 0 0 12px #a8875044; }
+  .diario b { font-family: "Lucida Console", monospace; font-size:11px; color:#7a5a24; display:block; }
+  .ev { padding:6px 0; border-bottom:1px dashed #3c4c80; cursor:pointer; }
+  .ev:hover { background:#1d2950; }
+  .ev .q { color:var(--ink2); font-size:11px; }
+  .ev .t { color:var(--gold); font-weight:bold; }
+  .grafico { margin-bottom:12px; }
+  .grafico .gt { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:3px; }
+  .grafico canvas { width:100%; height:120px; background:var(--surface); border-radius:4px; display:block; }
+  .leg { display:flex; gap:10px; flex-wrap:wrap; font-size:11px; margin:2px 0 8px; }
+  .leg span { display:flex; align-items:center; gap:4px; }
+  #dica { position:absolute; pointer-events:none; display:none; padding:7px 9px; font-size:12px; max-width:280px; z-index:5; }
+  #tabela table { border-collapse:collapse; width:100%; font-size:11px; }
+  #tabela td, #tabela th { border-bottom:1px solid #2b3560; padding:2px 4px; text-align:right; }
+  #tabela th:first-child, #tabela td:first-child { text-align:left; }
+  #mini { position:absolute; left:10px; bottom:74px; width:216px; height:150px; padding:3px; }
+  #mini canvas { width:100%; height:100%; image-rendering:pixelated; cursor:pointer; display:block; }
+  #intro { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#0b0f1ecc; z-index:10; }
+  #intro .win { max-width:640px; padding:22px 26px; line-height:1.55; font-size:14px; }
+  #intro h1 { margin:0 0 8px; color:var(--gold); font-size:22px; letter-spacing:1px; text-shadow:2px 2px 0 #000; }
+  #intro .big { font-size:17px; padding:9px 22px; margin-top:12px; }
+  #avisos { position:absolute; left:50%; top:70px; transform:translateX(-50%); display:flex; flex-direction:column; gap:6px; z-index:4; pointer-events:none; width:min(640px, calc(100vw - 420px)); min-width:300px; }
+  .aviso { pointer-events:auto; cursor:pointer; padding:10px 16px; font-size:16px; line-height:1.35; box-sizing:border-box; transition:opacity .6s; }
+  .aviso b { color:var(--gold); display:block; font-size:18px; }
+  .aviso small { color:var(--ink); font-size:15px; display:block; margin-top:3px; }
+  .aviso .data { float:right; color:var(--ink2); font-size:12px; margin-left:10px; }
+  #velInfo { color:var(--ink2); font-size:12px; min-width:96px; }
+  #velInfo.parado { color:var(--gold); }
+  select:disabled { opacity:.45; }
+  .portrait { width:96px; height:120px; image-rendering:pixelated; background:#26345f; border:2px solid var(--edge); border-radius:4px; float:left; margin-right:10px; }
+  .barra { height:8px; background:#2b3560; border-radius:3px; overflow:hidden; margin-top:2px; }
+  .barra i { display:block; height:100%; background:var(--gold); }
+  @media (max-width: 900px) { #painel { width:300px; } #linha, #legenda { right:320px; } #mini { display:none; } #avisos { width:calc(100vw - 340px); left:10px; transform:none; min-width:0; } .aviso b { font-size:16px; } .aviso small { font-size:14px; } }
+</style>
+</head>
+<body>
+<canvas id="mundo"></canvas>
+
+<div id="topo" class="win">
+  <span class="titulo">O VIAJANTE DE 2026</span>
+  <span id="data">abril de 1326</span><span id="ano"></span>
+  <span class="sep"></span>
+  <div class="grupo">
+    <button id="bPlay" title="Tocar / pausar (espaço)">▶ Tocar</button>
+    <button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button>
+    <button data-v="4">4×</button><button data-v="8">8×</button>
+    <span id="velInfo" title="Quanto tempo leva um ano da história">1× · 15 s por ano</span>
+  </div>
+  <div class="grupo">
+    <button id="bVoz" class="on" title="Narração por voz">🔊 Voz</button>
+    <button id="bEspera" class="on" title="O tempo para enquanto o narrador fala">⏸ Esperar narração</button>
+    <button id="bSeguir" title="A câmera segue o viajante">🎯 Seguir Daniel</button>
+    <button id="bCam" class="on" title="A câmera vai até onde a história acontece">🎬 Câmera automática</button>
+    <button id="bMusica" title="Música de alaúde">♪ Música</button>
+  </div>
+  <div class="grupo">
+    <label>Narrador <select id="selN" title="Voz do narrador"></select></label>
+    <label>Daniel <select id="selD" title="Voz de Daniel (diário)"></select></label>
+    <span id="vozInfo" style="display:none;color:var(--gold)"></span>
+  </div>
+</div>
+
+<div id="painel" class="win">
+  <div id="abas">
+    <button data-aba="viajante" class="on">Viajante</button>
+    <button data-aba="aldeias">Aldeias</button>
+    <button data-aba="graficos">Gráficos</button>
+    <button data-aba="cronica">Crônica</button>
+  </div>
+  <div id="conteudo"></div>
+</div>
+
+<div id="mini" class="win"><canvas id="miniC"></canvas></div>
+<div id="legenda"><div class="win" id="legBox"><div class="quem" id="legQuem"></div><div id="legTxt"></div></div></div>
+<div id="linha" class="win">
+  <input type="range" id="tempo" min="0" max="599" value="3" step="1" aria-label="Mês da simulação">
+  <div id="marcas"></div>
+</div>
+<div id="dica" class="win"></div>
+<div id="avisos"></div>
+
+<div id="intro">
+  <div class="win">
+    <h1>O Viajante de 2026</h1>
+    <p>Em abril de 1326, depois de uma tempestade, um engenheiro brasileiro de 2026 acorda num campo de centeio
+      de <b>Ashford</b>, uma aldeia medieval de mil pessoas no norte da Inglaterra. Ele nunca mais vai voltar.</p>
+    <p>Esta é uma simulação de <b>50 anos</b> com cada habitante das quatro aldeias do vale: nascimentos, casamentos,
+      ofícios, fome, peste, guerras e migração. As quatro começam iguais, com mil
+      habitantes e um senhor feudal cada uma. Só Ashford recebe o viajante; <b>Blackmoor</b> (do Barão Roderick),
+      <b>Ferrybridge</b> (de Lady Matilda) e <b>Highcombe</b> (do Abade Godfrey) mostram como teria sido sem ele,
+      e o que pensam do vizinho que muda depressa demais.</p>
+    <p style="color:var(--ink2);font-size:12px">Arraste para mover o mapa, use a roda do mouse para zoom, clique numa pessoa ou num prédio para saber quem é.
+      A câmera vai até onde a história acontece e mostra o que é cada construção nova.
+      O narrador usa a voz gravada, se houver; o diário de Daniel usa uma voz masculina do navegador.</p>
+    <p id="introTeste" style="display:none;color:var(--gold)"></p>
+    <button class="big" id="bComecar">▶ Começar a história</button>
+  </div>
+</div>
+
+<script id="dados" type="application/json">/*__DADOS__*/</script>
+<script id="audios" type="application/json">/*__AUDIOS__*/</script>
+<script>
+"use strict";
+// ======================================================================= dados
+const D = JSON.parse(document.getElementById("dados").textContent);
+const TS = 16, MW = D.map.w, MH = D.map.h, NM = D.months;
+const TILES = D.map.tiles;
+const VCOL = ["#338ced", "#e76624", "#00a888", "#d28e05"];
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const dataTxt = m => `${MESES[m % 12]} de ${D.start + Math.floor(m / 12)}`;
+const tile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "g" : TILES[y * MW + x];
+function hash(a, b = 0, c = 0) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+const PEOPLE = D.people.map(r => ({ id: r[0], first: r[1], last: r[2], sex: r[3], b: r[4], d: r[5], cause: r[6],
+  fa: r[7], mo: r[8], sp: r[9], res: r[10], jobs: r[11], lit: r[12], tag: r[13] }));
+const BYTAG = {}; PEOPLE.forEach(p => { if (p.tag) BYTAG[p.tag] = p; });
+const PLOTS = D.plots.map((r, i) => ({ i, x: r[0], y: r[1], v: r[2], iv: r[3], up: r[4], sp: r[5] }));
+const VPLOTS = D.villages.map((_, vi) => PLOTS.filter(p => p.v === vi));
+const TECH = {}; D.techs.forEach(t => TECH[t.key] = t);
+const ST = D.villages.map(v => D.stats[v.key]);
+function lastAt(flat, m) { let r = null; for (let i = 0; i < flat.length; i += 2) { if (flat[i] <= m) r = flat[i + 1]; else break; } return r; }
+const plotAt = (p, m) => { const r = lastAt(p.res, m); return r === null ? -1 : r; };
+const jobAt = (p, m) => lastAt(p.jobs, m);
+const ageAt = (p, m) => (m - p.b) / 12;
+const alive = (p, m) => p.b <= m && (p.d === null || p.d > m);
+const hasTech = (vi, k, m) => { const t = D.villages[vi].techs[k]; return t !== undefined && t <= m; };
+const JOBN = { lavrador:"lavrador(a)", pastor:"pastor(a)", pescador:"pescador(a)", ferreiro:"ferreiro", carpinteiro:"carpinteiro",
+  tecelao:"tecelã(o)", oleiro:"oleiro(a)", moleiro:"moleiro", padre:"padre", monge:"monge", soldado:"soldado", nobre:"nobre",
+  mercador:"mercador(a)", curandeiro:"curandeira(o)", saboeiro:"saboeiro(a)", vidreiro:"oculista", mestre:"mestre-escola",
+  impressor:"impressor(a)", enfermeiro:"enfermeira(o)", medico:"médica(o)", engenheiro:"engenheira(o)", pedreiro:"pedreiro",
+  viajante:"viajante do tempo" };
+const BNAME = { igreja:"Igreja", poco:"Poço", chafariz:"Chafariz com bomba d'água", mercado:"Feira", paco:"Paço do Concelho (conselho eleito)",
+  estatua:"Estátua de Daniel Prado", cemiterio:"Cemitério", casa_viajante:"Casa de Daniel e Agnes", oficina:"Oficina do viajante",
+  forja:"Forja", forja_alta:"Alto-forno (aço)", escola:"Escola", saboaria:"Saboaria", vidraria:"Vidraria e óculos",
+  tecelagem:"Tecelagem (roda de fiar e tear de pedal)", olaria:"Olaria de tijolos e telhas", tipografia:"Tipografia (prensa de tipos móveis)",
+  hospital:"Hospital", celeiro:"Celeiro de pedra (espigueiro)", lazareto:"Lazareto da quarentena", universidade:"Escola de medicina e engenharia",
+  maquina_vapor:"Máquina a vapor", moinho_vento:"Moinho de vento", moinho_agua:"Moinho d'água", serraria:"Serraria movida a água",
+  castelo:"Castelo de Blackmoor", mosteiro:"Abadia de Highcombe", solar:"Solar do senhor", capela:"Capela", cais:"Cais", igreja_peq:"Igreja", poco_plot:"Poço",
+  mercado_plot:"Mercado do peixe" };
+const BDESC = { solar: "Casa de pedra do senhor feudal: dali ele cobra a sua parte da colheita.", estatua: "Daniel de óculos e com um livro na mão.",
+  paco: "Onde o conselho eleito pelos moradores se reúne.", casa_viajante: "Onde Daniel vive.", oficina: "Onde Daniel desenha e testa as invenções.",
+  bateria: "Canhões na muralha." };
+const BTECH = { forja_alta:"aco", escola:"escola", saboaria:"sabao", vidraria:"oculos", tecelagem:"roca", olaria:"tijolos",
+  tipografia:"imprensa", hospital:"hospital", celeiro:"ratos", lazareto:"quarentena", universidade:"universidade",
+  maquina_vapor:"vapor", moinho_vento:"moinho_vento", serraria:"engrenagens", chafariz:"bomba" };
+
+// mortes por aldeia, mês a mês (para o cemitério)
+const deathsAt = (vi, m) => ST[vi].deaths[Math.max(0, Math.min(NM - 1, m))];
+
+// ======================================================================= paleta e pintura
+const C = { g1:"#8cc64b", g2:"#7ab53f", g3:"#5f9a31", g4:"#a6d65e", d1:"#e3b874", d2:"#c99a58", d3:"#f0cf8e",
+  w1:"#3a8fb7", w2:"#5fb2d6", w3:"#2a6f99", w4:"#bfe6f2", s1:"#e8d49a", s2:"#d2bb7c", r1:"#8f8a80", r2:"#6c675e", r3:"#b5b0a4",
+  t1:"#3e8a35", t2:"#2b6a27", t3:"#5aa844", t4:"#7cc455", tr:"#6b4426", cob1:"#bdb4a2", cob2:"#9b9282",
+  log1:"#8a5a2b", log2:"#6b4220", log3:"#a5723a", th1:"#dcaa45", th2:"#b8862e", th3:"#8c6420", th4:"#f0c868",
+  pl1:"#f1dcc0", pl2:"#d6bb93", tm:"#7a5030", rf1:"#c9402c", rf2:"#a3301f", rf3:"#e0614a", st1:"#a9a39a", st2:"#857f76", st3:"#cbc6bc",
+  dark:"#2a1a0e", win:"#2a2f45", winL:"#6cc5e8", glow:"#ffb040" };
+function mk(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; return [c, g]; }
+function R(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+
+// ---- terreno
+function paintGround(g, x, y, ox, oy) {
+  const t = tile(x, y), px = ox, py = oy, h1 = hash(x, y);
+  const grassBase = (tt) => {
+    R(g, px, py, 16, 16, tt === "h" ? C.g2 : C.g1);
+    for (let k = 0; k < 4; k++) { const a = hash(x, y, k); if (a < 0.6) R(g, px + ((a * 97) | 0) % 15, py + ((a * 53) | 0) % 14, 1, 2, tt === "h" ? C.g3 : C.g2); }
+    if (h1 > 0.82) R(g, px + 5, py + 8, 2, 1, C.g4);
+  };
+  if (t === "g" || t === "h" || t === "t") grassBase(t === "t" ? "h" : t);
+  else if (t === "f") { grassBase("g"); const cols = ["#e85a5a", "#f5e050", "#ffffff", "#c28df0"]; for (let k = 0; k < 3; k++) { const a = hash(x, y, k + 9); R(g, px + ((a * 89) | 0) % 14 + 1, py + ((a * 41) | 0) % 14 + 1, 2, 2, cols[(a * 4) | 0]); } }
+  else if (t === "w" || t === "d") {
+    R(g, px, py, 16, 16, t === "d" ? C.w3 : C.w1);
+    if (h1 > 0.6) R(g, px + ((h1 * 31) | 0) % 10, py + ((h1 * 77) | 0) % 14, 4, 1, C.w2);
+    // margem
+    const land = (xx, yy) => !"wdb".includes(tile(xx, yy));
+    if (land(x, y - 1)) { R(g, px, py, 16, 2, C.w4); R(g, px, py + 2, 16, 1, C.w2); }
+    if (land(x - 1, y)) R(g, px, py, 2, 16, C.w2);
+    if (land(x + 1, y)) R(g, px + 14, py, 2, 16, C.w2);
+  }
+  else if (t === "s") { R(g, px, py, 16, 16, C.s1); if (h1 > 0.5) R(g, px + 6, py + 4, 2, 1, C.s2); if (h1 > 0.7) R(g, px + 11, py + 11, 1, 1, C.s2); }
+  else if (t === "r" || t === "p") {
+    R(g, px, py, 16, 16, C.d1);
+    for (let k = 0; k < 3; k++) { const a = hash(x, y, k + 3); R(g, px + ((a * 97) | 0) % 14, py + ((a * 37) | 0) % 14, 2, 1, a > 0.5 ? C.d2 : C.d3); }
+    const edge = (xx, yy) => !"rpb".includes(tile(xx, yy)) && !"wd".includes(tile(xx, yy));
+    if (t === "r") { if (edge(x, y - 1)) R(g, px, py, 16, 1, C.d2); if (edge(x, y + 1)) R(g, px, py + 15, 16, 1, C.d2);
+      if (edge(x - 1, y)) R(g, px, py, 1, 16, C.d2); if (edge(x + 1, y)) R(g, px + 15, py, 1, 16, C.d2); }
+  }
+  else if (t === "b") { R(g, px, py, 16, 16, C.w1); R(g, px, py + 1, 16, 14, "#9a6a3a"); for (let k = 0; k < 16; k += 4) R(g, px + k, py + 1, 1, 14, "#6b4426"); R(g, px, py, 16, 1, "#5a3418"); R(g, px, py + 15, 16, 1, "#5a3418"); }
+  else if (t === "k") { grassBase("h"); R(g, px + 2, py + 4, 12, 10, C.r2); R(g, px + 3, py + 3, 10, 10, C.r1); R(g, px + 4, py + 4, 5, 3, C.r3); R(g, px + 2, py + 13, 12, 1, "#3e5a24"); }
+}
+function paintTree(g, cx, by, v) {
+  // copa redonda estilo 16-bit
+  const big = v > 0.5;
+  const w = big ? 22 : 18, h = big ? 22 : 18, x = cx - w / 2, y = by - h - 4;
+  R(g, cx - 2, by - 7, 4, 7, C.tr); R(g, cx - 2, by - 7, 1, 7, "#4a2e18");
+  R(g, x + 3, y, w - 6, h, C.t2); R(g, x, y + 3, w, h - 6, C.t2); R(g, x + 1, y + 1, w - 2, h - 2, C.t2);
+  R(g, x + 3, y + 1, w - 6, h - 4, C.t1); R(g, x + 1, y + 4, w - 2, h - 9, C.t1);
+  R(g, x + 4, y + 3, w / 2 - 2, 4, C.t3); R(g, x + 3, y + 6, 4, 3, C.t3); R(g, x + 6, y + 3, 3, 2, C.t4);
+  R(g, x + w - 7, y + h - 7, 3, 2, C.t2);
+  if (v > 0.85) { R(g, x + 6, y + 9, 2, 2, "#e04848"); R(g, x + 12, y + 6, 2, 2, "#e04848"); }
+}
+
+// ---- chunks do terreno
+const CHK = 32, chunkCache = new Map();
+function getChunk(cx, cy) {
+  const key = cx + "," + cy; let c = chunkCache.get(key); if (c) return c;
+  const [cv, g] = mk(CHK * TS, CHK * TS);
+  for (let y = 0; y < CHK; y++) for (let x = 0; x < CHK; x++) paintGround(g, cx * CHK + x, cy * CHK + y, x * TS, y * TS);
+  for (let y = -2; y < CHK + 3; y++) for (let x = -2; x < CHK + 2; x++) {
+    const wx = cx * CHK + x, wy = cy * CHK + y;
+    if (tile(wx, wy) === "t") paintTree(g, x * TS + 8 + (hash(wx, wy, 5) - 0.5) * 6, y * TS + 15, hash(wx, wy, 6));
+  }
+  chunkCache.set(key, cv); return cv;
+}
+let lowres = null;
+function buildLowres() {
+  const [cv, g] = mk(MW * 4, MH * 4);
+  const col = { g: C.g1, h: C.g2, f: C.g1, w: C.w1, d: C.w3, s: C.s1, t: C.t1, r: C.d1, b: "#9a6a3a", k: C.r1, p: C.d1 };
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const t = tile(x, y); R(g, x * 4, y * 4, 4, 4, col[t] || C.g1); if (t === "t") { R(g, x * 4 + 1, y * 4, 2, 2, C.t3); R(g, x * 4, y * 4 + 3, 4, 1, C.t2); } }
+  lowres = cv;
+}
+
+// ---- sprites de casas e prédios (pixels nativos)
+const spriteCache = new Map();
+function cached(key, w, h, fn) { let s = spriteCache.get(key); if (!s) { const [c, g] = mk(w, h); fn(g, w, h); s = c; spriteCache.set(key, s); } return s; }
+function logWall(g, x, y, w, h) { R(g, x, y, w, h, C.log1); for (let k = y + 1; k < y + h; k += 4) { R(g, x, k, w, 1, C.log2); R(g, x, k + 1, w, 1, C.log3); } R(g, x, y, 1, h, C.log2); R(g, x + w - 1, y, 1, h, C.log2); }
+function plasterWall(g, x, y, w, h) { R(g, x, y, w, h, C.pl1); R(g, x, y, w, 2, C.pl2); R(g, x, y, 2, h, C.tm); R(g, x + w - 2, y, 2, h, C.tm); R(g, x, y + h - 2, w, 2, C.pl2); }
+function stoneWall(g, x, y, w, h, c1 = C.st1, c2 = C.st2, c3 = C.st3) { R(g, x, y, w, h, c1); for (let yy = y; yy < y + h; yy += 4) { const off = ((yy - y) / 4) % 2 ? 3 : 0; R(g, x, yy, w, 1, c2); for (let xx = x + off; xx < x + w; xx += 6) R(g, xx, yy, 1, 4, c2); } R(g, x + 1, y + 1, w - 2, 1, c3); }
+function brickWall(g, x, y, w, h) { stoneWall(g, x, y, w, h, "#b4553a", "#8a3a26", "#cf7556"); }
+function thatchRoof(g, x, y, w, h) {
+  for (let i = 0; i < h; i++) { const inset = Math.round((h - i) * 0.32); R(g, x + inset, y + i, w - inset * 2, 1, i % 3 === 0 ? C.th2 : C.th1); }
+  for (let k = 0; k < w; k += 3) for (let i = 2; i < h - 1; i += 5) { const inset = Math.round((h - i) * 0.32); if (x + k > x + inset && x + k < x + w - inset) R(g, x + k, y + i, 1, 3, C.th2); }
+  R(g, x + Math.round(h * 0.32), y, w - Math.round(h * 0.32) * 2, 2, C.th3); R(g, x, y + h - 1, w, 2, C.th3); R(g, x + 2, y + h - 4, w - 4, 1, C.th4);
+}
+function tileRoof(g, x, y, w, h, c1 = C.rf1, c2 = C.rf2, c3 = C.rf3) {
+  for (let i = 0; i < h; i++) { const inset = Math.round((h - i) * 0.28); R(g, x + inset, y + i, w - inset * 2, 1, i % 3 === 2 ? c2 : c1); }
+  for (let i = 1; i < h; i += 3) { const inset = Math.round((h - i) * 0.28); for (let k = x + inset + 2; k < x + w - inset - 1; k += 4) R(g, k, y + i, 1, 2, c2); }
+  R(g, x + Math.round(h * 0.28), y, w - Math.round(h * 0.28) * 2, 2, c2); R(g, x + 3, y + 3, 4, 1, c3); R(g, x, y + h - 1, w, 2, c2);
+}
+function gableRoof(g, x, y, w, h, kind) { // telhado de duas águas visto de frente, com empena
+  const c1 = kind === "tile" ? C.rf1 : C.th1, c2 = kind === "tile" ? C.rf2 : C.th3, c3 = kind === "tile" ? C.rf3 : C.th4;
+  for (let i = 0; i < h; i++) { const half = Math.round((i + 1) * (w / 2) / h); R(g, x + w / 2 - half, y + i, half * 2, 1, c1); R(g, x + w / 2 - half, y + i, 2, 1, c2); R(g, x + w / 2 + half - 2, y + i, 2, 1, c2); }
+  for (let i = 3; i < h; i += 3) { const half = Math.round((i + 1) * (w / 2) / h) - 3; if (half > 2) R(g, x + w / 2 - half, y + i, half * 2, 1, kind === "tile" ? c2 : C.th2); }
+  R(g, x + w / 2 - 1, y, 2, 3, c3);
+}
+function door(g, x, y, w = 7, h = 10, c = "#5a3418") { R(g, x - 1, y - 1, w + 2, h + 1, C.dark); R(g, x, y, w, h, c); R(g, x + 1, y + 1, w - 2, 1, "#7a4a24"); R(g, x + w - 2, y + h / 2, 1, 1, C.glow); }
+function windowPx(g, x, y, lit, modern) { R(g, x - 1, y - 1, 7, 7, modern ? "#e8e8e8" : C.log2); R(g, x, y, 5, 5, lit ? "#ffd772" : (modern ? C.winL : C.win)); R(g, x + 2, y, 1, 5, modern ? "#e8e8e8" : C.log2); R(g, x, y + 2, 5, 1, modern ? "#e8e8e8" : C.log2); }
+function chimney(g, x, y, h = 9) { R(g, x, y, 5, h, C.st2); R(g, x - 1, y, 7, 2, C.st3); R(g, x + 1, y + 3, 1, 1, C.st1); }
+
+function spHouse(style, variant) {
+  return cached(`casa_${style}_${variant}`, 56, 54, (g) => {
+    R(g, 6, 50, 46, 3, "#0003");
+    if (style === "ruin") {
+      R(g, 8, 34, 38, 16, C.st2); R(g, 9, 36, 7, 14, C.st1); R(g, 30, 40, 15, 10, C.st1); R(g, 18, 44, 10, 6, "#4a3a2a");
+      R(g, 12, 30, 4, 5, C.st1); R(g, 40, 36, 4, 5, C.st1); R(g, 20, 46, 6, 2, C.log2); R(g, 25, 43, 9, 2, C.log2);
+      R(g, 6, 48, 3, 2, C.g3); R(g, 44, 47, 3, 3, C.g3); R(g, 28, 48, 2, 2, C.g3); return;
+    }
+    const stone = style === "stone";
+    if (stone) {
+      plasterWall(g, 8, 27, 40, 23);
+      if (variant % 2) { tileRoof(g, 2, 6, 52, 23); chimney(g, 38, 2); }
+      else { gableRoof(g, 6, 4, 44, 25, "tile"); chimney(g, 37, 6); R(g, 25, 16, 6, 5, C.pl1); windowPx(g, 26, 16, false, true); }
+      door(g, 13 + (variant % 3) * 3, 39, 8, 11, "#6b3a1c"); windowPx(g, 35, 34, false, true);
+      if (variant % 3 === 2) { R(g, 34, 42, 8, 3, "#6b4220"); R(g, 35, 41, 2, 1, "#e85a5a"); R(g, 39, 41, 2, 1, "#f5e050"); }
+    } else {
+      logWall(g, 8, 29, 40, 21);
+      if (variant % 2) thatchRoof(g, 2, 8, 52, 23); else { gableRoof(g, 5, 4, 46, 27, "thatch"); }
+      door(g, 22 - (variant % 3) * 4, 39, 8, 11); windowPx(g, 37, 35, false, false);
+      if (variant % 4 === 1) { R(g, 46, 40, 6, 10, "#7a5a3a"); R(g, 46, 40, 6, 1, "#5a3418"); R(g, 47, 43, 4, 1, "#5a3418"); }
+    }
+  });
+}
+
+// prédios: retorna [canvas, ancoraX, ancoraY(base)] em pixels nativos
+function spBuilding(t, w, h, ages) {
+  const W = w * TS, H = h * TS;
+  return cached(`b_${t}_${w}_${h}_${ages || 0}`, W + 16, H + 24, (g) => {
+    const ox = 8, oy = 24; // margem para telhados e torres
+    const sh = () => R(g, ox + 4, oy + H - 3, W - 8, 4, "#0003");
+    if (t === "igreja" || t === "igreja_peq" || t === "capela") {
+      sh(); const bw = W - 12, bx = ox + 6;
+      stoneWall(g, bx, oy + H * 0.45, bw, H * 0.55 - 2); tileRoof(g, bx - 4, oy + H * 0.18, bw + 8, H * 0.3, "#6d7280", "#4f535e", "#8c92a0");
+      const tw = Math.max(16, W * 0.22), tx = ox + W / 2 - tw / 2; stoneWall(g, tx, oy - 6, tw, H * 0.6);
+      R(g, tx - 2, oy - 12, tw + 4, 7, "#4f535e"); for (let i = 0; i < 6; i++) R(g, tx + tw / 2 - (6 - i), oy - 18 + i, (6 - i) * 2, 1, "#6d7280");
+      R(g, tx + tw / 2 - 1, oy - 26, 2, 9, "#e8d070"); R(g, tx + tw / 2 - 4, oy - 23, 8, 2, "#e8d070");
+      R(g, tx + tw / 2 - 3, oy + 2, 6, 6, "#2a2f45"); R(g, tx + tw / 2 - 1, oy + 4, 2, 3, "#d8b040");
+      door(g, ox + W / 2 - 6, oy + H - 17, 12, 15, "#5a3418"); R(g, ox + W / 2 - 6, oy + H - 19, 12, 2, C.st2);
+      for (let k = bx + 6; k < bx + bw - 6; k += 14) if (Math.abs(k - (ox + W / 2)) > 12) { R(g, k, oy + H * 0.6, 4, 9, "#2a2f45"); R(g, k, oy + H * 0.6, 4, 2, "#8fb0e0"); }
+      return;
+    }
+    if (t === "castelo") {
+      R(g, ox, oy + 8, W, H - 8, "#6f6a60");
+      stoneWall(g, ox + 8, oy + 14, W - 16, 10, "#8d877c", "#6c675e", "#aaa497"); stoneWall(g, ox + 8, oy + H - 26, W - 16, 22, "#8d877c", "#6c675e", "#aaa497");
+      stoneWall(g, ox + 8, oy + 14, 12, H - 18, "#8d877c", "#6c675e", "#aaa497"); stoneWall(g, ox + W - 20, oy + 14, 12, H - 18, "#8d877c", "#6c675e", "#aaa497");
+      R(g, ox + 20, oy + 24, W - 40, H - 50, "#a89a78"); for (let k = 0; k < 30; k++) R(g, ox + 22 + hash(k, 1) * (W - 46), oy + 26 + hash(k, 2) * (H - 56), 2, 1, "#8f8260");
+      for (let k = ox + 8; k < ox + W - 8; k += 6) { R(g, k, oy + 10, 4, 4, "#8d877c"); R(g, k, oy + H - 30, 4, 4, "#8d877c"); }
+      const keep = (x, y, w, h) => { stoneWall(g, x, y, w, h, "#9a9488", "#6c675e", "#b8b2a6"); R(g, x + w / 2 - 2, y + 10, 4, 7, "#2a2f45"); R(g, x + w / 2 - 2, y + 24, 4, 7, "#2a2f45"); };
+      keep(ox + W / 2 - 34, oy + 30, 68, H - 70); tileRoof(g, ox + W / 2 - 38, oy + 14, 76, 22, "#40445a", "#2c2f40", "#5a5f78");
+      R(g, ox + W / 2 - 1, oy - 4, 2, 18, "#3a2a1a"); R(g, ox + W / 2 + 1, oy - 4, 14, 8, "#b32a2a"); R(g, ox + W / 2 + 4, oy - 2, 6, 3, "#1c1c1c");
+      const tower = (x, y) => { stoneWall(g, x, y, 22, 34, "#9a9488", "#6c675e", "#b8b2a6"); for (let i = 0; i < 11; i++) R(g, x + 11 - (11 - i), y - 14 + i, (11 - i) * 2, 1, i % 3 ? "#40445a" : "#2c2f40"); R(g, x + 8, y + 12, 5, 7, "#2a2f45"); };
+      tower(ox - 2, oy + 2); tower(ox + W - 20, oy + 2); tower(ox - 2, oy + H - 40); tower(ox + W - 20, oy + H - 40);
+      R(g, ox + W / 2 - 12, oy + H - 26, 24, 24, "#2a1a0e"); R(g, ox + W / 2 - 10, oy + H - 24, 20, 22, "#5a3418"); for (let k = 0; k < 20; k += 4) R(g, ox + W / 2 - 10 + k, oy + H - 24, 1, 22, "#3a2410");
+      return;
+    }
+    if (t === "mosteiro") {
+      R(g, ox + 4, oy + 10, W - 8, H - 12, "#cdbf98");
+      const wing = (x, y, w, h) => { plasterWall(g, x, y + 10, w, h - 10); tileRoof(g, x - 3, y, w + 6, 12); };
+      wing(ox + 6, oy + 10, W - 12, 34); wing(ox + 6, oy + H - 40, W - 12, 38); wing(ox + 6, oy + 30, 30, H - 70); wing(ox + W - 36, oy + 30, 30, H - 70);
+      R(g, ox + 40, oy + 48, W - 80, H - 92, "#7ab53f"); R(g, ox + W / 2 - 3, oy + 50, 6, H - 96, C.d1); R(g, ox + 42, oy + H / 2 - 3, W - 84, 6, C.d1);
+      R(g, ox + W / 2 - 5, oy + H / 2 - 5, 10, 10, C.st1); R(g, ox + W / 2 - 3, oy + H / 2 - 3, 6, 6, C.w2);
+      for (let k = ox + 12; k < ox + W - 12; k += 10) { R(g, k, oy + H - 18, 6, 9, "#5a4a36"); R(g, k, oy + 30, 4, 6, "#2a2f45"); }
+      stoneWall(g, ox + W / 2 - 10, oy - 18, 20, 44); for (let i = 0; i < 10; i++) R(g, ox + W / 2 - (10 - i), oy - 28 + i, (10 - i) * 2, 1, "#a3301f");
+      R(g, ox + W / 2 - 1, oy - 36, 2, 8, "#e8d070"); R(g, ox + W / 2 - 3, oy - 33, 6, 2, "#e8d070"); R(g, ox + W / 2 - 3, oy - 8, 6, 8, "#2a2f45");
+      door(g, ox + W / 2 - 7, oy + H - 18, 14, 16, "#5a3418");
+      return;
+    }
+    if (t === "poco" || t === "poco_plot") {
+      const cx = ox + W / 2, by = oy + H - 6; R(g, cx - 13, by - 2, 26, 4, "#0003");
+      R(g, cx - 12, by - 12, 24, 12, C.st2); R(g, cx - 11, by - 13, 22, 4, C.st3); R(g, cx - 8, by - 12, 16, 3, "#1d3c5a");
+      R(g, cx - 12, by - 28, 2, 18, C.log2); R(g, cx + 10, by - 28, 2, 18, C.log2); R(g, cx - 15, by - 31, 30, 4, C.rf2); R(g, cx - 13, by - 33, 26, 3, C.rf1);
+      R(g, cx - 1, by - 27, 2, 10, "#c8b890"); R(g, cx - 3, by - 19, 6, 4, C.log1); return;
+    }
+    if (t === "chafariz") {
+      const cx = ox + W / 2, cy = oy + H / 2 + 4;
+      for (let i = -24; i <= 24; i++) { const hw = Math.round(Math.sqrt(Math.max(0, 600 - i * i)) * 0.9); R(g, cx - hw, cy + i * 0.55, hw * 2, 1, C.st3); }
+      for (let i = -19; i <= 19; i++) { const hw = Math.round(Math.sqrt(Math.max(0, 380 - i * i)) * 0.9); R(g, cx - hw, cy + i * 0.55, hw * 2, 1, "#3f8fd0"); }
+      R(g, cx - 14, cy - 2, 6, 1, "#8fd0ff"); R(g, cx + 6, cy + 4, 7, 1, "#8fd0ff");
+      R(g, cx - 4, cy - 22, 8, 22, C.st1); R(g, cx - 6, cy - 24, 12, 3, C.st3); R(g, cx - 2, cy - 30, 4, 7, C.st2); R(g, cx - 1, cy - 32, 2, 2, "#8fd0ff"); return;
+    }
+    if (t === "mercado" || t === "mercado_plot") {
+      const stall = (x, y, c) => { R(g, x, y + 10, 26, 10, C.log1); R(g, x, y + 10, 26, 2, C.log2); R(g, x + 1, y + 20, 2, 6, C.log2); R(g, x + 23, y + 20, 2, 6, C.log2);
+        for (let k = 0; k < 28; k += 4) R(g, x - 1 + k, y, 4, 10, (k / 4) % 2 ? "#f4efe0" : c); R(g, x - 1, y + 9, 28, 1, "#0004");
+        R(g, x + 3, y + 13, 4, 3, "#e85a5a"); R(g, x + 9, y + 13, 4, 3, "#f5b040"); R(g, x + 15, y + 13, 5, 3, "#7cc455"); };
+      const n = Math.max(1, Math.floor(W / 30));
+      for (let i = 0; i < n; i++) stall(ox + 4 + i * 30, oy + H - 34 - (i % 2) * 14, ["#c8402e", "#2f6fd0", "#2b8a3e"][i % 3]);
+      R(g, ox + 6, oy + H - 10, 8, 6, "#8a5a2b"); R(g, ox + 16, oy + H - 9, 7, 5, "#a5723a"); return;
+    }
+    if (t === "paco") {
+      sh(); stoneWall(g, ox + 6, oy + 26, W - 12, H - 28, "#e9d8b8", "#c7b28c", "#f7ead0");
+      tileRoof(g, ox + 2, oy + 4, W - 4, 26);
+      for (let k = ox + 14; k < ox + W - 14; k += 16) { R(g, k, oy + H - 22, 10, 20, "#3a2a1a"); R(g, k - 1, oy + H - 24, 12, 3, "#c7b28c"); windowPx(g, k + 2, oy + 36, false, true); }
+      stoneWall(g, ox + W / 2 - 9, oy - 14, 18, 40, "#e9d8b8", "#c7b28c", "#f7ead0"); for (let i = 0; i < 9; i++) R(g, ox + W / 2 - (9 - i), oy - 22 + i, (9 - i) * 2, 1, C.rf2);
+      R(g, ox + W / 2 - 5, oy - 8, 10, 10, "#f4efe0"); R(g, ox + W / 2 - 4, oy - 7, 8, 8, "#fff"); R(g, ox + W / 2, oy - 6, 1, 4, "#222"); R(g, ox + W / 2, oy - 3, 3, 1, "#222");
+      R(g, ox + W - 16, oy - 6, 2, 30, "#3a2a1a"); R(g, ox + W - 14, oy - 6, 12, 8, "#2f6fd0"); R(g, ox + W - 10, oy - 4, 4, 4, "#f2c14e"); return;
+    }
+    if (t === "estatua") {
+      const cx = ox + W / 2, by = oy + H - 4; R(g, cx - 12, by - 10, 24, 10, C.st2); R(g, cx - 10, by - 12, 20, 3, C.st3);
+      R(g, cx - 4, by - 34, 8, 22, "#8a8f98"); R(g, cx - 3, by - 41, 6, 7, "#9da2ab"); R(g, cx - 3, by - 38, 6, 1, "#4a4f58"); R(g, cx + 4, by - 30, 5, 6, "#b0b5be"); return;
+    }
+    if (t === "cemiterio") {
+      R(g, ox + 2, oy + 4, W - 4, H - 6, "#6f9a3c"); R(g, ox + W / 2 - 3, oy + 4, 6, H - 6, "#c9a86a");
+      for (let k = ox + 2; k < ox + W - 2; k += 5) { R(g, k, oy + 1, 2, 6, "#4a2e18"); R(g, k, oy + H - 5, 2, 6, "#4a2e18"); }
+      R(g, ox + 2, oy + 2, W - 4, 2, "#6b4426"); R(g, ox + 2, oy + H - 4, W - 4, 2, "#6b4426"); R(g, ox + W / 2 - 4, oy + H - 6, 8, 4, "#6f9a3c");
+      const n = ages || 0;
+      for (let i = 0; i < n; i++) { const col = i % 4, gx = ox + 7 + col * 11 + (col >= 2 ? 8 : 0), gy = oy + 10 + Math.floor(i / 4) * 10;
+        R(g, gx - 1, gy + 7, 7, 2, "#5a7a30");
+        if (i % 2 === 0) { R(g, gx + 1, gy, 2, 8, "#ddd8cc"); R(g, gx - 1, gy + 2, 6, 2, "#ddd8cc"); }
+        else { R(g, gx, gy + 2, 5, 6, "#a9a39a"); R(g, gx + 1, gy + 1, 3, 1, "#a9a39a"); R(g, gx + 1, gy + 3, 3, 1, "#857f76"); } }
+      return;
+    }
+    if (t === "moinho_agua" || t === "serraria") {
+      sh(); stoneWall(g, ox + 6, oy + 26, W - 22, H - 28); tileRoof(g, ox + 2, oy + 6, W - 14, 24, C.th1, C.th3, C.th4);
+      door(g, ox + 16, oy + H - 16, 9, 13); windowPx(g, ox + 34, oy + 34, false, false);
+      if (t === "serraria") { R(g, ox + 2, oy + H - 10, 20, 4, C.log1); R(g, ox + 2, oy + H - 14, 20, 4, C.log3); R(g, ox + 26, oy + H - 8, 24, 3, "#d8b070"); R(g, ox + 26, oy + H - 11, 24, 3, "#c8a060"); }
+      return;
+    }
+    if (t === "cais") {
+      R(g, ox, oy + 6, W, 10, "#8a5a2b"); for (let k = ox; k < ox + W; k += 5) R(g, k, oy + 6, 1, 10, "#5a3418"); R(g, ox + 2, oy + 16, 3, 10, "#5a3418"); R(g, ox + W - 6, oy + 16, 3, 10, "#5a3418");
+      const boat = (x, y) => { R(g, x, y, 24, 6, "#6b4426"); R(g, x + 2, y + 6, 20, 2, "#4a2e18"); R(g, x + 3, y + 1, 18, 2, "#8a5a2b"); R(g, x + 11, y - 14, 2, 15, "#5a3418"); R(g, x + 13, y - 13, 9, 11, "#f4efe0"); };
+      boat(ox + 4, oy + 30); boat(ox + 30, oy + 22); return;
+    }
+    // ---- prédios em lote (4x4)
+    const cx = ox + W / 2;
+    const base = (wallFn, roof, opts = {}) => { sh(); wallFn(g, ox + 8, oy + 30, W - 16, H - 32); if (roof === "tile") tileRoof(g, ox + 3, oy + 10, W - 6, 23); else if (roof === "thatch") thatchRoof(g, ox + 3, oy + 12, W - 6, 21); else if (roof === "slate") tileRoof(g, ox + 3, oy + 10, W - 6, 23, "#5a5f6e", "#40445a", "#7a8094"); door(g, ox + 14, oy + H - 15, 9, 13, opts.door); windowPx(g, ox + W - 24, oy + H - 25, false, opts.modern); };
+    const sign = (x, y, fn) => { R(g, x - 1, y - 1, 14, 12, "#3a2410"); R(g, x, y, 12, 10, "#d9b878"); fn(x, y); };
+    switch (t) {
+      case "solar":
+        base(stoneWall, "slate"); R(g, ox + W - 12, oy - 2, 2, 22, "#3a2a1a"); R(g, ox + W - 10, oy - 2, 10, 7, "#b32a2a"); R(g, ox + W - 7, oy, 4, 3, "#f2c14e");
+        R(g, ox + 4, oy + 20, 6, 12, C.st2); R(g, ox + 3, oy + 18, 8, 3, C.st3); break;
+      case "casa_viajante":
+        if (ages) { base(plasterWall, "tile", { door: "#2f5fd0", modern: true }); chimney(g, ox + W - 20, oy + 4); }
+        else { base(logWall, "thatch", { door: "#2f5fd0" }); }
+        R(g, ox + 3, oy + H - 20, 2, 18, "#5a3418"); R(g, ox, oy + H - 22, 8, 3, "#e8e8e8"); R(g, ox + 4, oy + H - 27, 1, 5, "#e8d070");
+        sign(ox + W - 14, oy + 34, (x, y) => { R(g, x + 3, y + 2, 6, 6, "#2f5fd0"); R(g, x + 5, y + 4, 2, 2, "#fff"); }); break;
+      case "oficina":
+        base(logWall, "thatch"); R(g, ox + W - 20, oy + H - 12, 16, 4, C.log3); R(g, ox + W - 19, oy + H - 8, 2, 6, C.log2); R(g, ox + W - 8, oy + H - 8, 2, 6, C.log2);
+        sign(ox + 4, oy + 32, (x, y) => { for (let k = 0; k < 8; k++) R(g, x + 2 + k, y + 4, 1, 1, "#555"); R(g, x + 4, y + 2, 4, 6, "#666"); R(g, x + 5, y + 4, 2, 2, "#d9b878"); }); break;
+      case "forja":
+        base(stoneWall, "slate"); chimney(g, ox + W - 22, oy + 2, 12); R(g, ox + W - 26, oy + H - 16, 12, 10, "#2a1a0e"); R(g, ox + W - 24, oy + H - 14, 8, 6, "#ff8030");
+        R(g, ox + 4, oy + H - 9, 10, 4, "#3a3a44"); R(g, ox + 7, oy + H - 5, 4, 4, "#3a3a44"); break;
+      case "forja_alta":
+        sh(); brickWall(g, ox + 10, oy + 26, W - 20, H - 28); R(g, cx - 8, oy - 8, 16, 40, "#8a3a26"); brickWall(g, cx - 7, oy - 8, 14, 38);
+        R(g, cx - 5, oy + H - 18, 10, 12, "#2a1a0e"); R(g, cx - 3, oy + H - 15, 6, 8, "#ffb040"); R(g, cx - 2, oy + H - 13, 4, 4, "#fff2a0");
+        R(g, ox + 4, oy + H - 12, 12, 8, "#6b4426"); R(g, ox + 6, oy + H - 14, 8, 3, "#8a5a2b"); break;
+      case "escola":
+        base(plasterWall, "tile", { modern: true }); R(g, cx - 4, oy + 2, 8, 10, C.st2); R(g, cx - 2, oy + 4, 4, 5, "#d8b040");
+        sign(ox + 4, oy + 32, (x, y) => { R(g, x + 2, y + 3, 2, 5, "#2a2f45"); R(g, x + 5, y + 3, 2, 5, "#c8402e"); R(g, x + 8, y + 3, 2, 5, "#2f6fd0"); }); break;
+      case "saboaria":
+        base(logWall, "thatch"); R(g, ox + W - 18, oy + H - 12, 12, 9, "#3a3a44"); R(g, ox + W - 17, oy + H - 13, 10, 2, "#d8e8c0");
+        R(g, ox + W - 14, oy + H - 17, 2, 2, "#ffffffaa"); R(g, ox + W - 10, oy + H - 20, 2, 2, "#ffffffaa"); R(g, ox + 4, oy + H - 8, 8, 4, "#f0e8c8"); break;
+      case "vidraria":
+        base(stoneWall, "tile"); chimney(g, ox + 14, oy + 2, 12); R(g, ox + W - 22, oy + H - 14, 10, 9, "#ffb040");
+        sign(ox + 4, oy + 32, (x, y) => { R(g, x + 1, y + 4, 4, 3, "#6cc5e8"); R(g, x + 7, y + 4, 4, 3, "#6cc5e8"); R(g, x + 5, y + 5, 2, 1, "#333"); }); break;
+      case "tecelagem":
+        base(plasterWall, "tile"); R(g, ox + 2, oy + H - 30, 2, 26, "#5a3418"); R(g, ox + W - 4, oy + H - 30, 2, 26, "#5a3418"); R(g, ox + 2, oy + H - 30, W - 4, 1, "#3a2410");
+        ["#c8402e", "#2f6fd0", "#f2c14e", "#2b8a3e", "#9b59b6"].forEach((c, i) => R(g, ox + 6 + i * 10, oy + H - 29, 7, 10, c)); break;
+      case "olaria":
+        sh(); for (let i = 0; i < 22; i++) { const hw = Math.round(Math.sqrt(Math.max(0, 22 * 22 - (22 - i) * (22 - i)))); R(g, cx - hw, oy + 16 + i, hw * 2, 1, i % 4 ? "#b4553a" : "#8a3a26"); }
+        R(g, cx - 22, oy + 38, 44, H - 40, "#b4553a"); R(g, cx - 6, oy + H - 14, 12, 12, "#2a1a0e"); R(g, cx - 4, oy + H - 11, 8, 8, "#ff8030");
+        R(g, ox + 2, oy + H - 12, 10, 10, "#c9402c"); R(g, ox + 2, oy + H - 12, 10, 2, "#e0614a"); R(g, ox + W - 12, oy + H - 9, 10, 7, "#b4553a"); break;
+      case "tipografia":
+        base(plasterWall, "tile", { modern: true }); R(g, ox + 2, oy + 28, W - 4, 1, "#5a3418"); for (let k = 0; k < 6; k++) R(g, ox + 6 + k * 9, oy + 29, 6, 7, "#fbf7ea");
+        sign(ox + W - 16, oy + 40, (x, y) => { R(g, x + 2, y + 2, 8, 6, "#7a2a1a"); R(g, x + 6, y + 2, 1, 6, "#d9b878"); }); break;
+      case "hospital":
+        sh(); plasterWall(g, ox + 2, oy + 28, W - 4, H - 30); tileRoof(g, ox - 2, oy + 8, W + 4, 23);
+        R(g, cx - 1, oy - 4, 2, 14, "#5a3418"); R(g, cx + 1, oy - 4, 12, 9, "#fff"); R(g, cx + 6, oy - 3, 2, 7, "#c8402e"); R(g, cx + 3, oy - 1, 8, 2, "#c8402e");
+        door(g, cx - 5, oy + H - 15, 10, 13, "#2f6fd0"); windowPx(g, ox + 8, oy + 38, false, true); windowPx(g, ox + W - 14, oy + 38, false, true); break;
+      case "celeiro": // espigueiro galego/minhoto
+        sh(); for (let k = ox + 10; k < ox + W - 10; k += 10) { R(g, k, oy + H - 16, 5, 14, C.st2); R(g, k - 2, oy + H - 18, 9, 3, C.st3); }
+        stoneWall(g, ox + 6, oy + 22, W - 12, H - 42); for (let k = ox + 10; k < ox + W - 10; k += 4) R(g, k, oy + 26, 1, H - 50, C.st2);
+        tileRoof(g, ox + 3, oy + 10, W - 6, 14, C.st2, "#6c675e", C.st3); R(g, ox + 7, oy + 2, 2, 9, C.st3); R(g, ox + 5, oy + 4, 6, 2, C.st3); break;
+      case "lazareto":
+        const tent = (x, y) => { for (let i = 0; i < 16; i++) R(g, x + 12 - i * 0.8, y + i, i * 1.6 + 1, 1, i % 4 ? "#efe6cc" : "#d2c6a4"); R(g, x + 10, y + 9, 4, 7, "#5a4a36"); };
+        tent(ox + 4, oy + 16); tent(ox + 30, oy + 22); tent(ox + 12, oy + 40); tent(ox + 38, oy + 44);
+        R(g, ox + 2, oy + H - 2, W - 4, 2, "#6b4426"); break;
+      case "universidade":
+        sh(); stoneWall(g, ox + 2, oy + 28, W - 4, H - 30, "#e9d8b8", "#c7b28c", "#f7ead0"); tileRoof(g, ox - 2, oy + 8, W + 4, 23);
+        for (let k = ox + 6; k < ox + W - 6; k += 10) R(g, k, oy + 34, 4, H - 38, "#f7ead0"); door(g, cx - 5, oy + H - 16, 10, 14);
+        stoneWall(g, cx - 7, oy - 10, 14, 24, "#e9d8b8", "#c7b28c", "#f7ead0"); for (let i = 0; i < 8; i++) R(g, cx - (8 - i), oy - 18 + i, (8 - i) * 2, 1, "#2f6fd0"); break;
+      case "maquina_vapor":
+        sh(); brickWall(g, ox + 6, oy + 26, W - 22, H - 28); tileRoof(g, ox + 2, oy + 12, W - 14, 16, "#5a5f6e", "#40445a", "#7a8094");
+        brickWall(g, ox + W - 16, oy - 20, 10, H + 18); R(g, ox + W - 17, oy - 22, 12, 3, "#3a3a44");
+        R(g, ox + 4, oy + H - 16, 18, 12, "#9a6a3a"); R(g, ox + 6, oy + H - 14, 14, 3, "#c08a4a"); break;
+      case "moinho_vento":
+        sh(); for (let i = 0; i < H - 14; i++) { const hw = 11 + Math.round(i * 0.12); R(g, cx - hw, oy + 12 + i, hw * 2, 1, i % 9 === 0 ? "#e0dccf" : "#f4f1e8"); }
+        for (let i = 0; i < 12; i++) R(g, cx - 12 + i, oy + 1 + i, 24 - i * 2 + 1, 1, "#8a4a2a"); R(g, cx - 13, oy + 12, 26, 2, "#6b3a1c");
+        door(g, cx - 4, oy + H - 14, 8, 12); R(g, cx - 2, oy + 24, 4, 5, "#2a2f45"); break;
+    }
+  });
+}
+
+// pessoas
+const SKIN = ["#f2c9a0", "#e7b48a", "#d29a6e", "#b97f55", "#8d5a3a"];
+const HAIR = ["#3a2414", "#5a3418", "#7a4a24", "#1e1610", "#a8743a", "#d8b068", "#2a1c10"];
+const TUNIC = { lavrador: ["#8a6a3a", "#6f7a3a", "#a08458", "#7a5a3a"], pastor: ["#6f7a3a", "#5a6a2a"], pescador: ["#4a6a8a", "#5a7a7a"],
+  ferreiro: ["#3a3a44"], carpinteiro: ["#8a6a3a"], tecelao: ["#9b5a7a", "#5a7ab0", "#b0904a"], oleiro: ["#a0583a"], moleiro: ["#e8e0d0"],
+  padre: ["#1e1e26"], monge: ["#5a4028"], soldado: ["#9a9aa6"], nobre: ["#6a2a8a"], mercador: ["#2f6fd0", "#8a2a2a"], curandeiro: ["#e8e0d0"],
+  saboeiro: ["#e8e0d0"], vidreiro: ["#3a6a8a"], mestre: ["#2a4a7a"], impressor: ["#3a3a3a"], enfermeiro: ["#f4f4f4"], medico: ["#f4f4f4"],
+  engenheiro: ["#2a5a5a"], pedreiro: ["#a09078"], crianca: ["#a08458", "#8a7a5a", "#7a8a5a"] };
+const MODERN = ["#c8402e", "#2f6fd0", "#2b8a3e", "#d8a020", "#7a3a9a", "#e8e0d0", "#2a8a8a"];
+function lookOf(p, m, vi) {
+  const age = ageAt(p, m), job = age < 13 ? "crianca" : (jobAt(p, m) || "lavrador");
+  const h = hash(p.id, 7), h2 = hash(p.id, 11), h3 = hash(p.id, 13);
+  const skin = SKIN[(h * (vi === 0 ? 4 : 3)) | 0];
+  let hair = HAIR[(h2 * HAIR.length) | 0]; if (age > 55) hair = age > 68 ? "#e8e8e8" : "#9a9a9a";
+  const pal = TUNIC[job] || TUNIC.lavrador; let tunic = pal[(h3 * pal.length) | 0];
+  if (vi === 0 && hasTech(0, "roca", m) && job !== "padre" && job !== "monge" && job !== "soldado" && h3 > 0.35) tunic = MODERN[(h2 * MODERN.length) | 0];
+  const kid = age < 12, scarf = p.sex === "F" && h > 0.45 && !kid ? (h2 > 0.5 ? "#f0e8d8" : "#b0583a") : null;
+  return { skin, hair, tunic, kid, scarf, job, sex: p.sex, glasses: vi === 0 && age > 45 && hasTech(0, "oculos", m) && h > 0.6,
+    tag: p.tag, old: age };
+}
+function spPerson(L, frame) {
+  const key = `p_${L.skin}_${L.hair}_${L.tunic}_${L.kid}_${L.scarf}_${L.job}_${L.sex}_${L.glasses}_${L.tag}_${L.tag ? Math.floor(L.old / 15) : 0}_${frame}`;
+  return cached(key, 10, 15, (g) => {
+    if (L.tag === "viajante") { // jaqueta azul, jeans e tênis
+      const hair = L.old > 70 ? "#f0f0f0" : L.old > 55 ? "#a8a8a8" : "#4a3020";
+      R(g, 3, 0, 4, 1, hair); R(g, 2, 1, 6, 2, hair); R(g, 2, 3, 6, 2, L.skin); R(g, 3, 3, 1, 1, "#222"); R(g, 6, 3, 1, 1, "#222");
+      if (L.old > 40) { R(g, 2, 3, 6, 1, "#333"); R(g, 3, 3, 1, 1, "#9fd8ff"); R(g, 6, 3, 1, 1, "#9fd8ff"); }
+      R(g, 1, 5, 8, 5, "#2f5fd0"); R(g, 5, 5, 1, 5, "#c8d8ff"); R(g, 1, 9, 1, 1, L.skin); R(g, 8, 9, 1, 1, L.skin);
+      const lx = frame ? 2 : 3, rx = frame ? 6 : 5; R(g, lx, 10, 2, 3, "#3a5a8a"); R(g, rx, 10, 2, 3, "#3a5a8a"); R(g, lx, 13, 2, 1, "#f4f4f4"); R(g, rx, 13, 2, 1, "#f4f4f4");
+      if (L.old > 72) R(g, 9, 7, 1, 7, "#6b4426");
+      return;
+    }
+    if (L.kid) {
+      R(g, 3, 3, 4, 1, L.hair); R(g, 3, 4, 4, 3, L.skin); R(g, 3, 4, 4, 1, L.hair); R(g, 4, 5, 1, 1, "#222"); R(g, 6, 5, 1, 1, "#222");
+      R(g, 2, 7, 6, 4, L.tunic); const lx = frame ? 3 : 4; R(g, lx, 11, 1, 3, L.skin); R(g, lx + 2, 11, 1, 3, L.skin); return;
+    }
+    const robe = L.job === "monge" || L.job === "padre";
+    R(g, 3, 0, 4, 1, L.scarf || L.hair); R(g, 2, 1, 6, 2, L.scarf || L.hair); R(g, 2, 3, 6, 2, L.skin);
+    if (L.scarf || L.sex === "F") { R(g, 2, 3, 1, 3, L.scarf || L.hair); R(g, 7, 3, 1, 3, L.scarf || L.hair); }
+    if (robe) { R(g, 2, 1, 6, 2, L.job === "monge" ? "#4a3020" : L.hair); }
+    if (L.job === "soldado") { R(g, 2, 0, 6, 3, "#8a8f98"); R(g, 2, 2, 6, 1, "#5a5f68"); }
+    R(g, 3, 3, 1, 1, "#222"); R(g, 6, 3, 1, 1, "#222");
+    if (L.glasses) { R(g, 2, 3, 6, 1, "#5a3418"); R(g, 3, 3, 1, 1, "#9fd8ff"); R(g, 6, 3, 1, 1, "#9fd8ff"); }
+    R(g, 1, 5, 8, 4, L.tunic); R(g, 1, 8, 1, 1, L.skin); R(g, 8, 8, 1, 1, L.skin);
+    if (L.job === "soldado") { R(g, 3, 5, 4, 4, VSOLD || "#b32a2a"); }
+    R(g, 2, 9, 6, 1, robe || L.sex === "F" ? L.tunic : "#3a2410");
+    if (robe || L.sex === "F") { R(g, 2, 10, 6, 3, L.tunic); R(g, 2, 12, 6, 1, "#0003"); const lx = frame ? 3 : 4; R(g, lx, 13, 1, 1, "#3a2410"); R(g, lx + 2, 13, 1, 1, "#3a2410"); }
+    else { const pants = "#5a4a3a"; const lx = frame ? 2 : 3, rx = frame ? 6 : 5; R(g, lx, 10, 2, 3, pants); R(g, rx, 10, 2, 3, pants); R(g, lx, 13, 2, 1, "#3a2410"); R(g, rx, 13, 2, 1, "#3a2410"); }
+    if (L.job === "lavrador" && hash(L.skin.length, L.tunic.length) > 0) { /* ferramenta desenhada à parte */ }
+  });
+}
+let VSOLD = null;
+</script>
+<script>
+"use strict";
+// ======================================================================= estado
+const cv = document.getElementById("mundo"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+const cam = { x: 0, y: 0, z: 2 }, camT = { x: 0, y: 0, z: 2, active: false };
+const QS = new URLSearchParams(location.search);
+const ymToM = (q, dflt) => { const v = QS.get(q); if (!v) return dflt; const [y, mo] = v.split(/[-\/]/).map(Number); return Math.max(0, Math.min(D.months - 1, (y - D.start) * 12 + ((mo || 1) - 1))); };
+const START_M = Math.max(3, ymToM("de", 3)), END_M = Math.max(START_M + 1, ymToM("ate", D.months - 1));
+let M = 3, curM = -1, playing = false, speed = 1, follow = false, autoCam = true, waitNar = true, voiceOn = true;
+const MONTH_SEC = 1.25; // 1× = 1 mês a cada 1,25 s (15 s por ano)
+let frameT = 0, lastTS = 0;
+const S = { occ: [], ruins: [], fields: [], radius: [], graves: [], blds: [], aliveList: [], farmers: [], hunger: [], plague: [] };
+const agents = new Map();
+
+function resize() { DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.imageSmoothingEnabled = false; }
+addEventListener("resize", resize); resize();
+
+function centerOf(vi) { const v = D.villages[vi]; return [v.center[0] * TS + 8, v.center[1] * TS + 8]; }
+function focus(x, y, z, instant) { camT.x = x; camT.y = y; camT.z = z || cam.z; camT.active = true; if (instant) { cam.x = x; cam.y = y; cam.z = camT.z; } }
+
+// ======================================================================= atualização mensal
+const plotOcc = (pl, m) => { for (let i = 0; i < pl.iv.length; i += 2) if (pl.iv[i] <= m && m < pl.iv[i + 1]) return true; return false; };
+const plotEnded = (pl, m) => { let e = null; for (let i = 0; i < pl.iv.length; i += 2) if (pl.iv[i + 1] <= m) e = pl.iv[i + 1]; return e; };
+const wallTiles = new Map();
+function ringTiles(w) {
+  const k = w.v + "_" + w.k + "_" + w.r; if (wallTiles.has(k)) return wallTiles.get(k);
+  const [cx, cy] = D.villages[w.v].center, out = [], seen = new Set();
+  const n = Math.ceil(2 * Math.PI * w.r * 1.5);
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.round(cx + Math.cos(a) * w.r), y = Math.round(cy + Math.sin(a) * w.r), kk = x + "," + y;
+    if (seen.has(kk)) continue; seen.add(kk); const t = tile(x, y); if ("wd".includes(t)) continue; out.push({ x, y, gate: "rb".includes(t), a }); }
+  out.forEach((o, i) => o.tower = i % 14 === 0 && !o.gate);
+  wallTiles.set(k, out); return out;
+}
+function homePos(pid, p) {
+  if (pid < 0) { const [x, y] = centerOf(0); return [x + 20, y + 30]; }
+  const pl = PLOTS[pid]; return [pl.x * TS + 26 + (hash(p.id, 3) - 0.5) * 18, pl.y * TS + 56 + (hash(p.id, 4) - 0.5) * 6];
+}
+function updateMonth(m, jumped) {
+  // lotes
+  S.occ = PLOTS.map(pl => !pl.sp && plotOcc(pl, m));
+  S.ruins = PLOTS.map((pl, i) => { if (pl.sp || S.occ[i]) return false; const e = plotEnded(pl, m); return e !== null && m - e < 180; });
+  S.radius = D.villages.map((v, vi) => { const ds = VPLOTS[vi].filter(pl => S.occ[pl.i]).map(pl => Math.hypot(pl.x + 2 - v.center[0], pl.y + 2 - v.center[1])).sort((a, b) => a - b); return ds.length ? ds[Math.floor(ds.length * 0.95)] + 2 : 8; });
+  // pessoas vivas
+  const list = [], farm = [0, 0, 0, 0], popv = [0, 0, 0, 0];
+  for (const p of PEOPLE) { if (!alive(p, m)) continue; const pid = plotAt(p, m), vi = pid >= 0 ? PLOTS[pid].v : 0; list.push([p, pid, vi]); popv[vi]++; const j = jobAt(p, m); if ((j === "lavrador" || j === "pastor") && ageAt(p, m) < 66) farm[vi]++; }
+  S.aliveList = list; S.farmers = farm; S.pop = popv;
+  // campos: lotes livres mais próximos do centro
+  S.fields = D.villages.map((v, vi) => { const need = Math.ceil(farm[vi] / 3.2); const out = []; for (const pl of VPLOTS[vi]) { if (out.length >= need) break; if (!pl.sp && !S.occ[pl.i] && !S.ruins[pl.i]) out.push(pl); } return out; });
+  // prédios ativos
+  S.blds = D.buildings.filter(b => b.a <= m && (b.z === null || m < b.z));
+  // cemitério
+  S.graves = D.villages.map((v, vi) => Math.floor(deathsAt(vi, m) / 18));
+  S.hunger = ST.map(s => s.hunger[m]);
+  S.plague = D.villages.map((v, vi) => { const ev = D.events.find(e => e.k === "peste" && e.t === "A Peste Negra"); const st = { 2: 0, 0: 1, 1: 2, 3: 3 }[vi]; const s0 = ev ? ev.m + st : 9999; return m >= s0 && m < s0 + 15; });
+  S.walls = D.walls.filter(w => w.a <= m); // muralha substitui paliçada
+  S.wars = D.wars.filter(w => m >= w.a && m <= w.z);
+  // agentes
+  const seen = new Set();
+  for (const [p, pid, vi] of list) {
+    seen.add(p.id); let a = agents.get(p.id);
+    const [hx, hy] = homePos(pid, p);
+    if (!a) { a = { p, x: hx + (Math.random() - 0.5) * 8, y: hy, tx: hx, ty: hy, wait: Math.random() * 3, pid, vi, path: null, walk: 0 }; agents.set(p.id, a); }
+    else if (a.pid !== pid) {
+      if (!jumped && a.vi !== vi) { // mudança de aldeia: caminha pela estrada
+        const road = roadBetween(a.vi, vi); if (road) { a.path = road.map(q => [q[0] * TS + 8, q[1] * TS + 8]); a.path.push([hx, hy]); }
+      } else if (jumped) { a.x = hx; a.y = hy; }
+      a.wait = 0;
+    }
+    a.pid = pid; a.vi = vi; a.hx = hx; a.hy = hy; a.L = lookOf(p, m, vi); a.age = ageAt(p, m); a.job = a.L.job;
+  }
+  for (const id of [...agents.keys()]) if (!seen.has(id)) agents.delete(id);
+  if (jumped) carts.length = 0;
+  tempo.value = m; document.getElementById("data").textContent = dataTxt(m); document.getElementById("ano").textContent = `ano ${Math.floor(m / 12) + 1} de 50`;
+  refreshPanel(false);
+}
+function roadBetween(a, b) {
+  const R0 = D.map.roads; const idx = { "0_1": [0, 1], "1_0": [0, -1], "0_2": [1, 1], "2_0": [1, -1], "0_3": [2, 1], "3_0": [2, -1], "3_2": [3, 1], "2_3": [3, -1] }[a + "_" + b];
+  if (!idx) return null; const r = R0[idx[0]]; return idx[1] > 0 ? r.slice() : r.slice().reverse();
+}
+
+// ======================================================================= agentes: para onde vão
+function bldPos(vi, types) {
+  const out = []; for (const b of S.blds) if (b.v === vi && types.includes(b.t)) out.push([(b.x + b.w / 2) * TS, (b.y + b.h) * TS + 6]);
+  return out.length ? out[(Math.random() * out.length) | 0] : null;
+}
+const WORK = { ferreiro: ["forja", "forja_alta"], carpinteiro: ["serraria", "oficina"], tecelao: ["tecelagem"], oleiro: ["olaria"],
+  moleiro: ["moinho_agua", "moinho_vento"], padre: ["igreja", "igreja_peq", "capela"], monge: ["mosteiro"], soldado: ["castelo"], nobre: ["castelo", "solar"],
+  mercador: ["mercado", "mercado_plot", "cais"], curandeiro: ["hospital"], saboeiro: ["saboaria"], vidreiro: ["vidraria"], mestre: ["escola", "universidade"],
+  impressor: ["tipografia"], enfermeiro: ["hospital", "lazareto"], medico: ["hospital", "universidade"], engenheiro: ["maquina_vapor", "oficina", "universidade"],
+  pedreiro: ["olaria", "paco"], viajante: ["oficina", "escola", "casa_viajante", "hospital", "tipografia", "maquina_vapor", "moinho_vento"] };
+function pickTarget(a) {
+  const r = Math.random(), vi = a.vi, v = D.villages[vi];
+  const plaza = () => { const [px, py, pw, ph] = v.plaza; return [(px + 2 + Math.random() * (pw - 4)) * TS, (py + 2 + Math.random() * (ph - 4)) * TS]; };
+  const near = (x, y, d) => [x + (Math.random() - 0.5) * d * TS, y + (Math.random() - 0.3) * d * TS * 0.6];
+  if (a.age < 7) return r < 0.75 ? near(a.hx, a.hy, 3) : plaza();
+  if (a.age < 13) { if (r < 0.4) { const s = bldPos(vi, ["escola"]); if (s) return s; } return r < 0.75 ? near(a.hx, a.hy, 5) : plaza(); }
+  if (a.age > 64) return r < 0.55 ? near(a.hx, a.hy, 2) : r < 0.8 ? plaza() : (bldPos(vi, ["igreja", "capela", "igreja_peq", "mosteiro"]) || plaza());
+  if (r < 0.2) return near(a.hx, a.hy, 2);
+  if (r < 0.32) return plaza();
+  const job = a.job;
+  if (job === "lavrador" || job === "pastor") { const f = S.fields[vi]; if (f.length) { const pl = f[(hash(a.p.id, 19) * f.length) | 0]; return [(pl.x + 0.5 + Math.random() * 3) * TS, (pl.y + 0.5 + Math.random() * 3) * TS]; } }
+  if (job === "pescador" && v.river) return [(v.river[0] + (v.river[2] > 0 ? -1 : 5)) * TS + Math.random() * 10, (v.river[1] + Math.random() * 8 - 2) * TS];
+  if (job === "soldado" && S.walls.some(w => w.v === vi)) { const w = S.walls.filter(w => w.v === vi).pop(); const rt = ringTiles(w); const t = rt[(Math.random() * rt.length) | 0]; return [t.x * TS + 8, t.y * TS + 14]; }
+  const types = WORK[job]; if (types) { const s = bldPos(vi, types); if (s) return s; }
+  return near(a.hx, a.hy, 3);
+}
+function stepAgents(dt) {
+  const sp = 34; // px nativos por segundo
+  for (const a of agents.values()) {
+    if (a.path && a.path.length) { const [tx, ty] = a.path[0]; const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy); const s = sp * 2.4 * dt;
+      if (d < s) { a.x = tx; a.y = ty; a.path.shift(); } else { a.x += dx / d * s; a.y += dy / d * s; a.walk += s; } continue; }
+    if (a.wait > 0) { a.wait -= dt; continue; }
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), s = sp * (a.age < 12 ? 1.15 : a.age > 64 ? 0.6 : 1) * dt;
+    if (d < s + 0.5) { a.x = a.tx; a.y = a.ty; a.wait = 2 + Math.random() * 6; const [nx, ny] = pickTarget(a); a.tx = nx; a.ty = ny; }
+    else { a.x += dx / d * s; a.y += dy / d * s; a.walk += s; }
+  }
+}
+
+// ======================================================================= carroças (comércio e migração)
+const carts = [];
+function spawnCarts(m) {
+  for (const c of D.caravans) if (c[0] === m && carts.length < 40) for (let i = 0; i < c[3]; i++) { const r = roadBetween(c[1], c[2]); if (r) carts.push({ path: r.map(q => [q[0] * TS + 8, q[1] * TS + 8]), i: 0, t: -i * 0.8, kind: "trade", back: Math.random() < 0.5 }); }
+  for (const c of D.migrations) if (c[0] === m && carts.length < 50) { const r = roadBetween(c[1], c[2]); if (r) carts.push({ path: r.map(q => [q[0] * TS + 8, q[1] * TS + 8]), i: 0, t: 0, kind: "migr" }); }
+}
+function stepCarts(dt) {
+  for (const c of carts) { c.t += dt; if (c.t < 0) continue; let s = 70 * dt;
+    while (s > 0 && c.i < c.path.length - 1) { const [x0, y0] = c.path[c.i], [x1, y1] = c.path[c.i + 1]; const seg = Math.hypot(x1 - x0, y1 - y0); c.f = (c.f || 0) + s / Math.max(1, seg); if (c.f >= 1) { s = (c.f - 1) * seg; c.f = 0; c.i++; } else s = 0; } }
+  for (let k = carts.length - 1; k >= 0; k--) if (carts[k].i >= carts[k].path.length - 1) carts.splice(k, 1);
+}
+</script>
+<script>
+"use strict";
+// ======================================================================= desenho
+const sx = (wx) => (wx - cam.x) * cam.z + W / 2, sy = (wy) => (wy - cam.y) * cam.z + H / 2;
+function blit(img, wx, wy) { const w = img.width * cam.z, h = img.height * cam.z; const x = sx(wx), y = sy(wy); if (x > W || y > H || x + w < 0 || y + h < 0) return; ctx.drawImage(img, Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); }
+function rectW(wx, wy, ww, wh, col) { ctx.fillStyle = col; ctx.fillRect(Math.floor(sx(wx)), Math.floor(sy(wy)), Math.ceil(ww * cam.z), Math.ceil(wh * cam.z)); }
+
+const SEASON = (m) => { const k = m % 12; return k <= 1 || k === 11 ? "inverno" : k <= 4 ? "primavera" : k <= 7 ? "verao" : "outono"; };
+function fieldSprite(kind, season, rot) {
+  return cached(`f_${kind}_${season}_${rot}`, 64, 64, (g) => {
+    const soil = season === "inverno" || season === "outono" && kind !== 0 ? "#9a6a3a" : "#8a6a3a";
+    R(g, 1, 1, 62, 62, "#6b4a2a"); R(g, 2, 2, 60, 60, soil);
+    const colors = { 0: { primavera: "#7cc455", verao: "#c8c050", outono: "#e8c050", inverno: "#a07a4a" }, // trigo
+      1: { primavera: "#5aa844", verao: "#3e8a35", outono: "#4a9a3a", inverno: "#5a8a3a" }, // nabo
+      2: { primavera: "#8cc64b", verao: "#d8c870", outono: "#c8a050", inverno: "#a07a4a" }, // cevada
+      3: { primavera: "#7cc455", verao: "#9b7ac8", outono: "#6faa48", inverno: "#7a9a4a" }, // trevo
+      4: { primavera: "#9a7a4a", verao: "#8a9a4a", outono: "#9a8a4a", inverno: "#9a7a4a" } }; // pousio
+    const c = colors[kind][season];
+    for (let y = 5; y < 60; y += 5) { R(g, 3, y + 2, 58, 1, "#5a3a1a"); if (season === "inverno" && kind !== 1 && kind !== 3) { for (let x = 5; x < 60; x += 6) R(g, x, y, 2, 1, "#f4f4f4"); continue; }
+      for (let x = 4; x < 60; x += 3) { const hh = season === "primavera" ? 1 : season === "verao" ? 3 : 2; R(g, x, y + 2 - hh, 2, hh, c); } }
+    if (season === "outono" && kind === 0) for (let k = 0; k < 3; k++) { R(g, 10 + k * 18, 24, 6, 10, "#e8c050"); R(g, 11 + k * 18, 28, 4, 1, "#b8902a"); }
+  });
+}
+function drawWorld(m, t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#0b0f1e"; ctx.fillRect(0, 0, W, H);
+  const x0 = cam.x - W / 2 / cam.z, y0 = cam.y - H / 2 / cam.z, x1 = cam.x + W / 2 / cam.z, y1 = cam.y + H / 2 / cam.z;
+  // terreno
+  if (cam.z < 0.7) { if (!lowres) buildLowres(); ctx.drawImage(lowres, sx(0), sy(0), MW * TS * cam.z, MH * TS * cam.z); }
+  else { const c0 = Math.max(0, Math.floor(x0 / (CHK * TS))), c1 = Math.min(Math.ceil(MW / CHK) - 1, Math.floor(x1 / (CHK * TS)));
+    const r0 = Math.max(0, Math.floor(y0 / (CHK * TS))), r1 = Math.min(Math.ceil(MH / CHK) - 1, Math.floor(y1 / (CHK * TS)));
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { const ch = getChunk(cx, cy); ctx.drawImage(ch, Math.floor(sx(cx * CHK * TS)), Math.floor(sy(cy * CHK * TS)), Math.ceil(CHK * TS * cam.z) + 1, Math.ceil(CHK * TS * cam.z) + 1); } }
+  const inView = (wx, wy, ww, wh) => wx + ww >= x0 && wx <= x1 && wy + wh >= y0 && wy <= y1;
+  // brilhos na água
+  if (cam.z >= 1) { const slot = Math.floor(t * 2); for (let ty = Math.max(0, Math.floor(y0 / TS)); ty <= Math.min(MH - 1, y1 / TS); ty++) for (let tx = Math.max(0, Math.floor(x0 / TS)); tx <= Math.min(MW - 1, x1 / TS); tx++) { const tt = tile(tx, ty); if ((tt === "w" || tt === "d") && hash(tx, ty, slot) > 0.93) rectW(tx * TS + 4 + hash(tx, ty, slot + 1) * 8, ty * TS + 6, 4, 1, "#d8f0ff"); } }
+  // praças e ruas
+  const stone = hasTech(0, "tijolos", m);
+  D.villages.forEach((v, vi) => {
+    const [px, py, pw, ph] = v.plaza;
+    if (vi === 0 && stone) { rectW(px * TS, py * TS, pw * TS, ph * TS, C.cob1); if (cam.z >= 0.7) for (let yy = py; yy < py + ph; yy++) for (let xx = px; xx < px + pw; xx++) { const hh = hash(xx, yy, 2); rectW(xx * TS + (hh > 0.5 ? 1 : 8), yy * TS + 8, 7, 1, C.cob2); rectW(xx * TS + 7, yy * TS, 1, 8, C.cob2); } }
+    const r = S.radius[vi] || 8, [cx, cy] = v.center; if (!inView((cx - r) * TS, (cy - r) * TS, 2 * r * TS, 2 * r * TS)) return;
+    ctx.save(); ctx.beginPath(); ctx.arc(sx(cx * TS), sy(cy * TS), r * TS * cam.z, 0, Math.PI * 2); ctx.clip();
+    const col = vi === 0 && stone && m > D.villages[0].techs.tijolos + 60 ? C.cob1 : C.d1; const [s0x, s0y] = v.street0;
+    for (let k = -20; k <= 20; k++) { const xx = s0x + 8 + 9 * k, yy = s0y + 8 + 9 * k; rectW(xx * TS + 3, (cy - r) * TS, 10, 2 * r * TS, col); rectW((cx - r) * TS, yy * TS + 3, 2 * r * TS, 10, col); }
+    ctx.restore();
+  });
+  // campos
+  const season = SEASON(m), year = Math.floor(m / 12);
+  S.fields.forEach((fl, vi) => { const rot = hasTech(vi, "rotacao", m); for (const pl of fl) { if (!inView(pl.x * TS, pl.y * TS, 64, 64)) continue; const kind = rot ? (pl.i + year) % 4 : ((pl.i + year) % 3 === 0 ? 4 : 0); blit(fieldSprite(kind, season, rot), pl.x * TS, pl.y * TS); } });
+  // lista de objetos com profundidade
+  const objs = [];
+  for (const b of S.blds) {
+    if (!inView(b.x * TS - 16, b.y * TS - 40, b.w * TS + 32, b.h * TS + 60)) continue;
+    let ages = 0; if (b.t === "cemiterio") { const list = S.blds.filter(c => c.t === "cemiterio" && c.v === b.v); const k = list.indexOf(b); ages = Math.max(0, Math.min(20, S.graves[b.v] - k * 20)); }
+    if (b.t === "casa_viajante") ages = hasTech(0, "tijolos", m) ? 1 : 0;
+    const img = spBuilding(b.t, b.w, b.h, ages);
+    objs.push({ y: (b.y + b.h) * TS, draw: () => blit(img, b.x * TS - 8, b.y * TS - 24), b });
+  }
+  for (const pl of PLOTS) {
+    if (pl.sp || !(S.occ[pl.i] || S.ruins[pl.i])) continue;
+    if (!inView(pl.x * TS, pl.y * TS - 8, 64, 72)) continue;
+    const st = S.ruins[pl.i] ? "ruin" : (pl.up !== null && pl.up <= m ? "stone" : "thatch");
+    const img = spHouse(st, (hash(pl.i, 1) * 6) | 0);
+    objs.push({ y: pl.y * TS + 52, draw: () => { blit(img, pl.x * TS + 2, pl.y * TS + 1); if (st !== "ruin" && (season === "inverno" || hash(pl.i, 9) > 0.8)) smoke(pl.x * TS + 42, pl.y * TS + 4, t + pl.i); }, plot: pl });
+  }
+  // muralhas
+  const lastWall = {}; S.walls.forEach(w => lastWall[w.v] = w);
+  Object.values(lastWall).forEach(w => {
+    const stoneW = w.k === "muralha", gun = hasTech(w.v, "polvora", m);
+    for (const o of ringTiles(w)) { const wx = o.x * TS, wy = o.y * TS; if (!inView(wx, wy - 20, 16, 40) || o.gate) continue;
+      objs.push({ y: wy + 14, draw: () => { if (stoneW) { rectW(wx, wy - 6, 16, 20, C.st2); rectW(wx, wy - 6, 16, 3, C.st3); rectW(wx + 2, wy - 9, 4, 3, C.st1); rectW(wx + 10, wy - 9, 4, 3, C.st1);
+          if (o.tower) { rectW(wx - 3, wy - 20, 22, 34, C.st1); rectW(wx - 3, wy - 20, 22, 3, C.st3); rectW(wx + 5, wy - 12, 5, 7, "#2a2f45"); if (gun) { rectW(wx + 2, wy - 24, 12, 4, "#2a2a30"); rectW(wx + 12, wy - 23, 5, 2, "#1a1a20"); } } }
+        else { for (let k = 0; k < 16; k += 3) { rectW(wx + k, wy - 8, 3, 20, k % 6 ? C.log1 : C.log3); rectW(wx + k + 1, wy - 10, 1, 2, C.log2); } if (o.tower) { rectW(wx - 2, wy - 26, 20, 4, C.log2); rectW(wx, wy - 22, 2, 34, C.log2); rectW(wx + 14, wy - 22, 2, 34, C.log2); rectW(wx - 3, wy - 30, 22, 5, C.th1); } } } });
+    }
+  });
+  // pessoas
+  const showPeople = cam.z >= 0.55;
+  if (showPeople) for (const a of agents.values()) { if (!inView(a.x - 8, a.y - 16, 16, 18)) continue; objs.push({ y: a.y, draw: () => drawAgent(a, t), a }); }
+  // carroças
+  for (const c of carts) { if (c.t < 0 || c.i >= c.path.length - 1) continue; const [x0c, y0c] = c.path[c.i], [x1c, y1c] = c.path[c.i + 1]; const x = x0c + (x1c - x0c) * (c.f || 0), y = y0c + (y1c - y0c) * (c.f || 0); if (!inView(x - 20, y - 20, 40, 40)) continue; objs.push({ y, draw: () => drawCart(x, y, x1c < x0c, c.kind, t) }); }
+  // guerras
+  for (const w of S.wars) warObjs(w, m, t, objs, inView);
+  objs.sort((a, b) => a.y - b.y); for (const o of objs) o.draw();
+  // incêndios
+  for (const f of D.fires) if (m >= f.m && m <= f.m + 2) for (const pid of f.plots) { const pl = PLOTS[pid]; for (let k = 0; k < 5; k++) { const fx = pl.x * TS + 10 + k * 8, fy = pl.y * TS + 24 + Math.sin(t * 9 + k) * 3; rectW(fx, fy, 6, 10, "#ff7020"); rectW(fx + 1, fy + 3, 4, 6, "#ffd040"); } smoke(pl.x * TS + 30, pl.y * TS, t * 2 + pid); }
+  // fumaça das oficinas e animações
+  for (const b of S.blds) { if (!inView(b.x * TS - 16, b.y * TS - 60, b.w * TS + 32, b.h * TS + 80)) continue; animBuilding(b, t, m); }
+  // peste: névoa escura sobre a aldeia
+  D.villages.forEach((v, vi) => { if (!S.plague[vi]) return; const [cx, cy] = v.center, r = (S.radius[vi] + 6) * TS; const gr = ctx.createRadialGradient(sx(cx * TS), sy(cy * TS), 0, sx(cx * TS), sy(cy * TS), r * cam.z); gr.addColorStop(0, "rgba(40,50,20,0.30)"); gr.addColorStop(1, "rgba(40,50,20,0)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); });
+  // estação
+  if (season === "inverno") { ctx.fillStyle = "rgba(220,235,255,0.13)"; ctx.fillRect(0, 0, W, H); for (let k = 0; k < 90; k++) { const fx = (hash(k, 1) * W + t * 12 * (0.5 + hash(k, 2))) % W, fy = (hash(k, 3) * H + t * 40 * (0.6 + hash(k, 4))) % H; ctx.fillStyle = "#fff"; ctx.fillRect(fx, fy, 2, 2); } }
+  else if (season === "outono") { ctx.fillStyle = "rgba(255,150,40,0.06)"; ctx.fillRect(0, 0, W, H); }
+  // rótulos das aldeias
+  D.villages.forEach((v, vi) => { const [x, y] = centerOf(vi); const r = (S.radius[vi] + 3) * TS; const lx = sx(x), ly = sy(y - r);
+    if (lx < -200 || lx > W + 200 || ly < -40 || ly > H + 40) return;
+    ctx.font = `bold ${cam.z < 1 ? 13 : 15}px Lucida Console, monospace`; const pop = S.pop ? S.pop[vi] : 0;
+    let txt = `${v.name.toUpperCase()} · ${pop}`; const tags = []; if (S.hunger[vi] > 15) tags.push("FOME"); if (S.plague[vi]) tags.push("PESTE"); if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push("GUERRA");
+    if (tags.length) txt += "  ⚠ " + tags.join(" ");
+    const tw = ctx.measureText(txt).width + 18; ctx.fillStyle = "#141c36e0"; ctx.fillRect(lx - tw / 2, ly - 13, tw, 24); ctx.strokeStyle = VCOL[vi]; ctx.lineWidth = 2; ctx.strokeRect(lx - tw / 2, ly - 13, tw, 24);
+    ctx.fillStyle = "#f4efe0"; ctx.textAlign = "center"; ctx.fillText(txt, lx, ly + 4); ctx.textAlign = "left"; });
+  // marcador do viajante
+  const dn = BYTAG.viajante, da = dn && agents.get(dn.id);
+  if (da) { const bx = sx(da.x), by = sy(da.y - 18) - 8 + Math.sin(t * 4) * 3; ctx.fillStyle = "#f2c14e"; ctx.beginPath(); ctx.moveTo(bx - 6, by - 8); ctx.lineTo(bx + 6, by - 8); ctx.lineTo(bx, by); ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.stroke();
+    if (cam.z >= 1) { ctx.font = "bold 12px Lucida Console, monospace"; const tx = "Daniel"; const tw = ctx.measureText(tx).width + 8; ctx.fillStyle = "#000a"; ctx.fillRect(bx - tw / 2, by - 24, tw, 15); ctx.fillStyle = "#f2c14e"; ctx.textAlign = "center"; ctx.fillText(tx, bx, by - 12); ctx.textAlign = "left"; } }
+  drawCallout(performance.now());
+  if (selected && agents.get(selected.id)) { const a = agents.get(selected.id); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(sx(a.x - 7), sy(a.y - 16), 14 * cam.z, 18 * cam.z); }
+}
+function smoke(wx, wy, t) { for (let k = 0; k < 3; k++) { const ph = (t * 0.6 + k / 3) % 1; const s = 3 + ph * 4; ctx.fillStyle = `rgba(230,230,230,${0.55 * (1 - ph)})`; ctx.fillRect(sx(wx + Math.sin(t + k) * 3 + ph * 6), sy(wy - ph * 22), s * cam.z, s * cam.z); } }
+function animBuilding(b, t, m) {
+  const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
+  if (b.t === "moinho_vento") { ctx.save(); ctx.translate(sx(cx), sy(b.y * TS + 8)); ctx.rotate(t * 1.4);
+    for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = "#6b4426"; ctx.fillRect(-1 * cam.z, 0, 2 * cam.z, 28 * cam.z); ctx.fillStyle = "#f4efe0"; ctx.fillRect(1 * cam.z, 8 * cam.z, 9 * cam.z, 19 * cam.z); ctx.fillStyle = "#d8d2c0"; ctx.fillRect(1 * cam.z, 8 * cam.z, 9 * cam.z, 2 * cam.z); }
+    ctx.fillStyle = "#3a2410"; ctx.fillRect(-2 * cam.z, -2 * cam.z, 4 * cam.z, 4 * cam.z); ctx.restore(); }
+  if (b.t === "moinho_agua") { const v = D.villages[b.v]; const side = v.river ? v.river[2] : 1; const wx = side > 0 ? b.x * TS - 6 : (b.x + b.w) * TS - 6, wy = (b.y + b.h) * TS - 22; drawWheel(wx + 6, wy + 8, t); }
+  if (["forja", "forja_alta", "vidraria", "olaria"].includes(b.t)) smoke(b.x * TS + (b.t === "forja" ? b.w * TS - 18 : b.w * TS / 2 + 2), b.y * TS - (b.t === "forja_alta" ? 28 : 18), t + b.x);
+  if (b.t === "maquina_vapor") { smoke((b.x + b.w) * TS - 10, b.y * TS - 44, t * 1.4 + b.x); smoke((b.x + b.w) * TS - 10, b.y * TS - 44, t * 1.4 + b.x + 0.5); const ang = Math.sin(t * 3) * 0.35; ctx.save(); ctx.translate(sx(b.x * TS + 22), sy(b.y * TS + 4)); ctx.rotate(ang); ctx.fillStyle = "#3a3a44"; ctx.fillRect(-18 * cam.z, -2 * cam.z, 36 * cam.z, 4 * cam.z); ctx.restore(); }
+  if (b.t === "chafariz") { const ph = (t * 3) % 1; rectW(cx - 1, b.y * TS + 14 - ph * 4, 2, 3, "#bfe6f2"); rectW(cx - 6 + ph * 2, b.y * TS + 26 + ph * 6, 2, 2, "#bfe6f2"); rectW(cx + 4 - ph * 2, b.y * TS + 26 + ph * 6, 2, 2, "#bfe6f2"); }
+}
+function drawWheel(wx, wy, t) { ctx.save(); ctx.translate(sx(wx), sy(wy)); ctx.rotate(t * 1.2); const r = 13 * cam.z; ctx.strokeStyle = "#5a3418"; ctx.lineWidth = 3 * cam.z; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = "#8a5a2b"; for (let k = 0; k < 8; k++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-1 * cam.z, 0, 2 * cam.z, r); ctx.fillRect(-3 * cam.z, r - 2 * cam.z, 6 * cam.z, 4 * cam.z); } ctx.restore(); }
+function drawAgent(a, t) {
+  const frame = a.wait > 0 && !(a.path && a.path.length) ? 0 : Math.floor(a.walk / 5) % 2;
+  if (a.L.job === "soldado") VSOLD = a.vi === 0 ? "#2f5fd0" : a.vi === 1 ? "#b32a2a" : "#2b8a3e";
+  const img = spPerson(a.L, frame); const k = a.L.kid ? 0.85 : 1;
+  rectW(a.x - 4, a.y - 1, 8, 2, "#0003");
+  ctx.drawImage(img, Math.round(sx(a.x - 5 * k)), Math.round(sy(a.y - 14 * k)), Math.ceil(10 * cam.z * k), Math.ceil(15 * cam.z * k));
+  if (a.L.job === "lavrador" && !a.L.kid && a.wait > 0 && cam.z >= 1.5) rectW(a.x + 4, a.y - 12 + Math.sin(t * 5 + a.p.id) * 1, 1, 11, "#6b4426");
+}
+function drawCart(x, y, flip, kind, t) {
+  const bob = Math.sin(t * 10 + x) * 0.6;
+  const hx = flip ? x - 14 : x + 8; rectW(hx, y - 9 + bob, 10, 6, "#7a4a24"); rectW(hx + (flip ? 0 : 7), y - 12 + bob, 4, 4, "#7a4a24"); rectW(hx + 1, y - 3, 1, 3, "#5a3418"); rectW(hx + 8, y - 3, 1, 3, "#5a3418");
+  rectW(x - 10, y - 12, 18, 8, kind === "migr" ? "#c8b890" : "#8a5a2b"); rectW(x - 10, y - 13, 18, 2, kind === "migr" ? "#e8dcc0" : "#a5723a");
+  if (kind === "trade") { rectW(x - 8, y - 16, 5, 4, "#c8402e"); rectW(x - 2, y - 17, 6, 5, "#e8d49a"); }
+  else { rectW(x - 9, y - 18, 16, 6, "#efe6cc"); }
+  rectW(x - 8, y - 5, 5, 5, "#3a2410"); rectW(x + 2, y - 5, 5, 5, "#3a2410");
+}
+function warBase(w, m) {
+  const to = D.villages[w.to], [tcx, tcy] = to.center;
+  let base, dir = [1, 0];
+  if (w.from === w.to) base = [tcx * TS + 40, (tcy + 10) * TS];
+  else if (w.from < 0) { const [x, y] = centerOf(w.to); base = [x + 30 * TS + Math.max(0, m - w.a) * 40 * TS, y]; }
+  else { const road = roadBetween(w.from, w.to); const k = Math.max(0, road.length - 1 - Math.round(((S.radius[w.to] || 20) + 8) / 2)); const q = road[k]; base = [q[0] * TS, q[1] * TS]; const q2 = road[Math.min(road.length - 1, k + 3)]; dir = [q2[0] - q[0], q2[1] - q[1]]; const dl = Math.hypot(...dir) || 1; dir = [dir[0] / dl, dir[1] / dl]; }
+  return [base, dir];
+}
+function warObjs(w, m, t, objs, inView) {
+  const n = Math.min(60, Math.max(14, Math.round((w.n_att || 80) / 3)));
+  const [base, dir] = warBase(w, m);
+  if (!inView(base[0] - 300, base[1] - 300, 600, 600)) return;
+  const attCol = w.from === 1 || w.from === w.to ? "#b32a2a" : "#7a2a8a", defCol = "#2f5fd0";
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / 8), col = i % 8;
+    const off = Math.sin(t * 2 + i) * 4;
+    const x = base[0] - dir[0] * row * 16 + (-dir[1]) * (col - 4) * 14 + off, y = base[1] - dir[1] * row * 16 + dir[0] * (col - 4) * 14;
+    objs.push({ y, draw: () => { rectW(x - 4, y - 1, 8, 2, "#0003"); rectW(x - 3, y - 13, 6, 3, "#8a8f98"); rectW(x - 3, y - 10, 6, 2, "#e7b48a"); rectW(x - 4, y - 8, 8, 6, attCol); rectW(x - 3, y - 2, 2, 2, "#3a2410"); rectW(x + 1, y - 2, 2, 2, "#3a2410"); rectW(x + 4, y - 18, 1, 16, "#c8c8d0"); if (i % 4 === 0) { rectW(x + 3, y - 22, 3, 5, "#e8e8e8"); } } });
+  }
+  // fumaça dos canhões e clarões
+  if (w.gun) for (let k = 0; k < 6; k++) { const ph = (t * 0.7 + k / 6) % 1; const gx = base[0] + dir[0] * (60 + k * 8) + Math.sin(k * 3) * 50, gy = base[1] + dir[1] * (60 + k * 8) + Math.cos(k * 2) * 40; ctx.fillStyle = `rgba(200,200,200,${0.5 * (1 - ph)})`; ctx.fillRect(sx(gx), sy(gy - ph * 20), (8 + ph * 16) * cam.z, (8 + ph * 16) * cam.z); if (ph < 0.06) { rectW(gx, gy, 10, 10, "#ffe080"); } }
+  else for (let k = 0; k < 5; k++) if (hash(k, Math.floor(t * 6)) > 0.7) rectW(base[0] + Math.sin(k * 7) * 50, base[1] + Math.cos(k * 5) * 30 - 10, 3, 3, "#ffffff");
+}
+</script>
+<script>
+"use strict";
+// ======================================================================= minimapa
+const mini = document.getElementById("miniC"), mg = mini.getContext("2d");
+function drawMini() {
+  if (!lowres) buildLowres(); const r = mini.getBoundingClientRect(); mini.width = r.width * DPR; mini.height = r.height * DPR;
+  const sc = mini.width / (MW * TS); mg.imageSmoothingEnabled = false; mg.drawImage(lowres, 0, 0, mini.width, MH * TS * sc);
+  D.villages.forEach((v, vi) => { const rr = Math.max(4, (S.radius[vi] || 8) * TS * sc); mg.strokeStyle = VCOL[vi]; mg.lineWidth = 2; mg.beginPath(); mg.arc(v.center[0] * TS * sc, v.center[1] * TS * sc, rr, 0, 7); mg.stroke(); });
+  for (const c of carts) { if (c.t < 0) continue; const q = c.path[c.i]; mg.fillStyle = c.kind === "migr" ? "#fff" : "#f2c14e"; mg.fillRect(q[0] * sc - 2, q[1] * sc - 2, 4, 4); }
+  mg.strokeStyle = "#fff"; mg.lineWidth = 2; mg.strokeRect((cam.x - W / 2 / cam.z) * sc, (cam.y - H / 2 / cam.z) * sc, W / cam.z * sc, H / cam.z * sc);
+}
+mini.addEventListener("click", (e) => { const r = mini.getBoundingClientRect(); const sc = r.width / (MW * TS); follow = false; setBtn("bSeguir", false); focus((e.clientX - r.left) / sc, (e.clientY - r.top) / sc, Math.max(cam.z, 1)); });
+
+// ======================================================================= narração (voz gravada ou do navegador)
+const synth = window.speechSynthesis;
+let voices = [], narQueue = [], speaking = false, narEndAt = 0, narFallback = false, narStart = 0, curItem = null, curAudio = null;
+let AUD = null; // manifesto de áudios gravados (ElevenLabs): { files: { hash: "audio/xxxx.mp3" } }
+const legBox = document.getElementById("legBox"), legQuem = document.getElementById("legQuem"), legTxt = document.getElementById("legTxt");
+// mesmo hash usado por mini_vidas/medieval/narrar.py (FNV-1a sobre as unidades UTF-16 do texto)
+function fnv(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
+// a lista de áudios vem embutida na página (funciona aberta com duplo clique); senão, pede ao servidor
+const AUD_EMB = (() => { try { return JSON.parse(document.getElementById("audios").textContent); } catch (e) { return null; } })();
+(AUD_EMB ? Promise.resolve(AUD_EMB) : fetch("audio/manifest.json").then(r => r.ok ? r.json() : null)).then(j => { if (j && j.files) { AUD = j; const n = Object.keys(j.files).length; const el = document.getElementById("vozInfo"); el.textContent = `🎙 narrador gravado (${n} trechos)`; el.style.display = "inline";
+  loadVoices(); const sN = document.getElementById("selN"); if (QS.get("voz") !== "navegador" && (localStorage.getItem("vozN") || REC) === REC) sN.value = REC; syncVoiceUI(); } }).catch(() => {});
+// a voz gravada (ElevenLabs) aparece como a primeira opção da lista do narrador
+const REC = "__gravada";
+function useRec() { return !!AUD && document.getElementById("selN").value === REC; }
+function syncVoiceUI() { document.getElementById("selN").title = useRec() ? "Narrador com a sua voz gravada" : "Voz do narrador (do navegador)"; }
+function sample(who) { if (!synth || (who !== "d" && useRec()) || (speaking && curItem && !curItem.silent && voiceOn)) return; const v = synth.getVoices().find(x => x.name === document.getElementById(who === "d" ? "selD" : "selN").value); synth.cancel();
+  const u = new SpeechSynthesisUtterance(who === "d" ? "Eu sou Daniel. Este é o meu diário." : "Eu sou o narrador desta história."); if (v) { u.voice = v; u.lang = v.lang; } u.rate = 1.02 * narRate(); synth.speak(u); }
+document.getElementById("selN").onchange = () => { localStorage.setItem("vozN", document.getElementById("selN").value); syncVoiceUI();
+  // se o narrador está falando, recomeça o trecho com a voz nova
+  if (speaking && curItem && !curItem.silent && curItem.who !== "d") { const it = curItem; if (synth) synth.cancel(); endNar(); narQueue.unshift(it); } else sample("n"); };
+document.getElementById("selD").onchange = () => { localStorage.setItem("vozD", document.getElementById("selD").value); sample("d"); };
+function loadVoices() {
+  if (!synth) { if (AUD) { const sN = document.getElementById("selN"); if (!sN.querySelector(`option[value="${REC}"]`)) { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sN.prepend(o); } sN.value = REC; } return; } const raw = synth.getVoices(); voices = raw.filter(v => /^pt/i.test(v.lang));
+  const all = [...voices, ...raw.filter(v => !/^pt/i.test(v.lang))];
+  const fill = (sel, prefer, saved) => { const cur = sel.value || saved; sel.innerHTML = "";
+    if (sel.id === "selN" && AUD) { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sel.appendChild(o); if (cur === REC) { all.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); }); sel.value = REC; return; } } all.forEach((v, i) => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); });
+    if (cur && all.some(v => v.name === cur)) sel.value = cur; else { const p = prefer.map(rx => all.find(v => rx.test(v.name) && /pt-BR/i.test(v.lang)) || all.find(v => rx.test(v.name))).find(Boolean) || all.find(v => /pt-BR/i.test(v.lang)) || all[0]; if (p) sel.value = p.name; } };
+  fill(document.getElementById("selN"), [/Francisca/i, /Thalita/i, /Maria/i, /Luciana/i, /Google português/i, /Raquel/i], localStorage.getItem("vozN"));
+  fill(document.getElementById("selD"), [/Antonio/i, /Daniel/i, /Donato/i, /Fabio/i, /Ricardo/i, /Felipe/i, /Julio/i, /Duarte/i, /male|masculin/i], localStorage.getItem("vozD"));
+  // narrador e Daniel começam com vozes diferentes quando o aparelho tem mais de uma
+  const sN = document.getElementById("selN"), sD = document.getElementById("selD");
+  if (sN.value !== REC && sN.value === sD.value && all.length > 1 && !localStorage.getItem("vozD")) { const alt = all.find(v => v.name !== sN.value && v.lang.slice(0, 2) === (all.find(x => x.name === sN.value) || all[0]).lang.slice(0, 2)) || all.find(v => v.name !== sN.value); if (alt) sD.value = alt.name; }
+}
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+// extra: { ev } para eventos, { silent, ms, tgt, label } para passagens rápidas da câmera
+function say(text, who, title, extra) { narQueue.push(Object.assign({ text, who, title }, extra || {})); }
+// ½× fala mais devagar; 2×, 4× e 8× falam mais depressa (sem mudar o tom)
+const RATE = { 0.5: 0.9, 1: 1, 2: 1.2, 4: 1.4, 8: 1.6 };
+const narRate = () => RATE[speed] || 1;
+function fmtAno(sec) { return sec >= 1 ? `${Math.round(sec)} s` : `${sec.toFixed(1).replace(".", ",")} s`; }
+const velInfo = document.getElementById("velInfo");
+function sentences(t) { return t.match(/[^.!?]+[.!?]*\s*/g) || [t]; }
+function pumpNarration(now) {
+  if (speaking) { if ((curItem.silent || !voiceOn || narFallback) && now > narEndAt) endNar(); return; }
+  if (!narQueue.length) return;
+  const it = narQueue.shift(); speaking = true; curItem = it; narFallback = false; narStart = now;
+  applyCam(it, now);
+  if (it.silent) { narEndAt = now + (it.ms || 2600) / Math.min(2, speed); return; }
+  legBox.style.display = "block"; legQuem.textContent = it.who === "d" ? "Diário de Daniel" + (it.title ? " · " + it.title : "") : "Narrador" + (it.title ? " · " + it.title : ""); legQuem.className = "quem" + (it.who === "d" ? " d" : ""); legTxt.textContent = it.text;
+  const readMs = Math.max(4, it.text.split(/\s+/).length / 2.6) * 1000 / narRate(); narEndAt = now + readMs;
+  if (!voiceOn) return;
+  const rec = it.who !== "d" && useRec() && AUD.files[fnv(it.text)];
+  if (rec) {
+    curAudio = new Audio(rec); curAudio.playbackRate = narRate(); curAudio.preservesPitch = true;
+    curAudio.onended = () => { if (speaking && curItem === it) endNar(); };
+    const fail = () => { narFallback = true; narEndAt = narStart + readMs; };
+    curAudio.onerror = fail; curAudio.play().catch(fail); narEndAt = now + 300000; return;
+  }
+  if (synth && (voices.length || synth.getVoices().length)) {
+    synth.cancel(); const parts = sentences(it.text); const vname = document.getElementById(it.who === "d" ? "selD" : "selN").value;
+    const v = synth.getVoices().find(x => x.name === vname); let left = parts.length;
+    const sameVoice = !useRec() && document.getElementById("selD").value === document.getElementById("selN").value;
+    parts.forEach((s) => { const u = new SpeechSynthesisUtterance(s.trim()); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "pt-BR"; u.rate = 1.02 * narRate();
+      u.pitch = it.who === "d" ? (sameVoice ? 0.8 : 1) : 1; u.onend = () => { if (--left <= 0 && speaking && !narFallback && curItem === it) endNar(); };
+      u.onerror = (ev) => { if (ev.error === "interrupted" || ev.error === "canceled") return; narFallback = true; narEndAt = narStart + readMs; }; synth.speak(u); });
+    narEndAt = now + 120000; // segurança
+  }
+}
+function endNar() { speaking = false; curItem = null; camLock = null; if (curAudio) { curAudio.onended = null; curAudio.pause(); curAudio = null; }
+  if (callout && !callout.keep) callout.until = performance.now() + 900;
+  if (!narQueue.length) setTimeout(() => { if (!speaking) legBox.style.display = "none"; }, 1500); }
+function stopNar() { narQueue = []; if (synth) synth.cancel(); if (curAudio) { curAudio.onended = null; curAudio.pause(); curAudio = null; } speaking = false; curItem = null; camLock = null; callout = null; legBox.style.display = "none"; }
+
+// ======================================================================= câmera e rótulos no mapa
+let callout = null, camLock = null, lastPeek = -99;
+function fitZoom() { return Math.min(W / (MW * TS), H / (MH * TS)) * 1.08; }
+function techOfEvent(e) { return D.techs.find(t => e.t === t.nome || e.t.endsWith(": " + t.nome)); }
+function bldOfTech(tk, vi) { const bt = Object.keys(BTECH).find(b => BTECH[b] === tk.key); if (!bt) return null; return D.buildings.find(b => b.t === bt && b.v === vi) || null; }
+function bCenter(b) { return [(b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS]; }
+function evTarget(e) {
+  const vi = e.cv !== undefined ? e.cv : e.v;
+  if (e.k === "guerra" || e.k === "revolta") { const w = D.wars.find(w => Math.abs(w.a - e.m) <= 3); if (w) { const [base] = warBase(w, e.m + 1); return { x: base[0], y: base[1] - 40, z: 1.5, label: { t: e.t, d: w.name } }; } }
+  if (vi < 0 || vi === undefined) return { x: MW * TS / 2, y: MH * TS / 2, z: e.cz || fitZoom(), label: null };
+  const v = D.villages[vi]; let [x, y] = centerOf(vi), z = e.cz || 1.8, label = { t: e.t, d: v.name };
+  const tk = (e.k === "tecnologia" || e.k === "difusao") && techOfEvent(e);
+  if (tk) { const b = bldOfTech(tk, vi); if (b) [x, y] = bCenter(b); z = 2.1; label = { t: e.k === "difusao" ? `${v.name} copia: ${tk.nome}` : tk.nome, d: tk.vida || "" }; }
+  else if (e.k === "senhor") { const b = D.buildings.find(b => b.v === vi && ["solar", "castelo", "mosteiro"].includes(b.t)); if (b) [x, y] = bCenter(b); z = 2.0; label = { t: e.t, d: v.senhor ? `${BNAME[b ? b.t : "solar"]} · ${v.name}` : v.name }; }
+  else if (["familia", "chegada", "morte_viajante", "historia"].includes(e.k) && vi === 0) { const b = D.buildings.find(b => b.t === "casa_viajante"); if (b && e.k !== "historia") { [x, y] = bCenter(b); z = 2.2; } }
+  else if (e.k === "relatorio" || e.k === "balanco" || e.k === "opiniao") { label = { t: e.t, d: v.senhor ? `Senhor: ${senhorAt(vi, e.m)}` : v.name }; }
+  return { x, y, z, label };
+}
+function applyCam(it, now) {
+  let tgt = it.tgt || (it.ev ? evTarget(it.ev) : null);
+  if (it.who === "d" && !it.ev) { const d = BYTAG.viajante; if (d && agents.get(d.id)) { camLock = d.id; const a = agents.get(d.id); tgt = { x: a.x, y: a.y, z: 2.3, label: null }; } }
+  if (!tgt) return;
+  if (autoCam && !follow) focus(tgt.x, tgt.y, tgt.z);
+  else camLock = null;
+  const lab = it.label || tgt.label;
+  callout = lab ? { x: tgt.x, y: tgt.y, t: lab.t, d: lab.d, until: it.silent ? now + (it.ms || 2600) + 600 : Infinity, keep: false } : null;
+}
+// de vez em quando a câmera passa por uma construção nova ou um acontecimento menor
+function queuePeek(m, tgt, label) { if (!autoCam || follow || m - lastPeek < 3 || narQueue.length > 1) return; lastPeek = m; say("", "n", "", { silent: true, ms: 2800, tgt, label }); }
+function wrapText(t, maxW) { const words = t.split(/\s+/), out = []; let line = ""; for (const w of words) { const tt = line ? line + " " + w : w; if (ctx.measureText(tt).width > maxW && line) { out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out.slice(0, 4); }
+function drawCallout(now) {
+  if (!callout) return; if (now > callout.until) { callout = null; return; }
+  const x = sx(callout.x), y = sy(callout.y) - 34 * Math.min(2, cam.z);
+  if (x < -300 || x > W + 300 || y < -200 || y > H + 200) return;
+  ctx.font = "bold 14px Lucida Console, monospace"; const tw = ctx.measureText(callout.t).width;
+  ctx.font = "12px Lucida Console, monospace"; const lines = callout.d ? wrapText(callout.d, 300) : [];
+  const bw = Math.min(340, Math.max(tw, ...lines.map(l => ctx.measureText(l).width)) + 22), bh = 26 + lines.length * 16;
+  const bx = Math.max(8, Math.min(W - bw - 8, x - bw / 2)), by = Math.max(60, y - bh - 12);
+  ctx.fillStyle = "#141c36f2"; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
+  ctx.beginPath(); ctx.moveTo(x - 8, by + bh); ctx.lineTo(x + 8, by + bh); ctx.lineTo(x, by + bh + 10); ctx.closePath(); ctx.fillStyle = "#f2c14e"; ctx.fill();
+  ctx.fillStyle = "#f2c14e"; ctx.font = "bold 14px Lucida Console, monospace"; ctx.fillText(callout.t, bx + 11, by + 18);
+  ctx.fillStyle = "#f4efe0"; ctx.font = "12px Lucida Console, monospace"; lines.forEach((l, i) => ctx.fillText(l, bx + 11, by + 36 + i * 16));
+  const pr = 6 + Math.sin(now / 160) * 2; ctx.strokeStyle = "#f2c14e"; ctx.beginPath(); ctx.arc(sx(callout.x), sy(callout.y), pr * Math.min(2, cam.z) + 6, 0, Math.PI * 2); ctx.stroke();
+}
+
+// música de alaúde (WebAudio, gerada)
+let audio = null, musicOn = false, nextNote = 0;
+const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15]; // dórico/eólio
+function musicTick() {
+  if (!musicOn || !audio) return;
+  while (nextNote < audio.currentTime + 0.3) {
+    const t = nextNote, step = Math.floor(t / 0.42); const deg = SCALE[(step * 5 + Math.floor(step / 8) * 3 + (step % 3)) % SCALE.length];
+    const f = 196 * Math.pow(2, deg / 12); pluck(f, t, 0.05); if (step % 4 === 0) pluck(98 * Math.pow(2, SCALE[(Math.floor(step / 8) * 3) % 5] / 12), t, 0.04);
+    nextNote += step % 8 === 7 ? 0.84 : 0.42;
+  }
+}
+function pluck(f, t, vol) { const o = audio.createOscillator(), g = audio.createGain(), fl = audio.createBiquadFilter(); o.type = "triangle"; o.frequency.value = f; fl.type = "lowpass"; fl.frequency.value = 1400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.3); o.connect(fl); fl.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 1.4); }
+
+// ======================================================================= eventos do tempo
+const avisosEl = document.getElementById("avisos"); let toastUntil = 0;
+const AVISO_MS = 9000, AVISO_MAX = 3;
+// aviso de acontecimento não narrado: título, detalhe e data; clicar leva a câmera até lá
+function toast(title, detail, m, tgt) {
+  avisosEl.style.top = (document.getElementById("topo").getBoundingClientRect().bottom + 8) + "px";
+  const el = document.createElement("div"); el.className = "aviso win";
+  el.innerHTML = `<span class="data"></span><b></b>${detail ? "<small></small>" : ""}`;
+  el.querySelector(".data").textContent = m !== undefined ? dataTxt(m) : ""; el.querySelector("b").textContent = title; if (detail) el.querySelector("small").textContent = detail;
+  if (tgt) el.onclick = () => { focus(tgt.x, tgt.y, tgt.z); if (tgt.label) callout = { x: tgt.x, y: tgt.y, t: tgt.label.t, d: tgt.label.d, until: performance.now() + 4000, keep: false }; };
+  avisosEl.appendChild(el); while (avisosEl.children.length > AVISO_MAX) avisosEl.firstChild.remove();
+  el.dataset.until = performance.now() + AVISO_MS;
+}
+function tickAvisos(now) { for (const el of [...avisosEl.children]) { const u = +el.dataset.until; if (playing && now > u) { if (!el.dataset.fading) { el.dataset.fading = 1; el.style.opacity = 0; setTimeout(() => el.remove(), 650); } } else if (!playing && now > u - 1500) el.dataset.until = now + 1500; } }
+function crossMonth(m) {
+  spawnCarts(m);
+  const told = new Set(), adot = {};
+  for (const e of D.events) if (e.m === m) {
+    if (e.nar) { say(e.x, "n", e.t, { ev: e }); const tk = techOfEvent(e); if (tk) told.add(tk.key + "_" + (e.cv ?? e.v)); }
+    else {
+      if (e.k === "difusao") { (adot[e.v] = adot[e.v] || []).push(e); continue; }
+      { const tg = evTarget(e); toast(e.t, (e.x && e.x !== e.t) ? (e.x.length > 170 ? e.x.slice(0, 167) + "…" : e.x) : "", m, tg); }
+      if (e.k === "difusao" || e.k === "historia" || e.k === "senhor") { const tg = evTarget(e); if (tg.label) queuePeek(m, tg, tg.label); const tk = techOfEvent(e); if (tk) told.add(tk.key + "_" + e.v); }
+    }
+  }
+  // várias adoções no mesmo mês viram um aviso só por aldeia
+  for (const vi in adot) { const es = adot[vi], v = D.villages[vi], tks = es.map(e => techOfEvent(e)).filter(Boolean);
+    const nomes = es.map(e => e.t.split(": ").slice(1).join(": ") || e.t);
+    const tg = evTarget(es[0]); toast(`${v.name} copia de Ashford: ${nomes.length} ${nomes.length > 1 ? "novidades" : "novidade"}`, nomes.join(" · "), m, tg);
+    if (tg.label) queuePeek(m, tg, tg.label); tks.forEach(tk => told.add(tk.key + "_" + vi)); }
+  for (const b of D.buildings) if (b.a === m && m > 3 && BNAME[b.t]) {
+    const tk = BTECH[b.t] ? TECH[BTECH[b.t]] : null; if (tk && told.has(tk.key + "_" + b.v)) continue;
+    const [x, y] = bCenter(b); queuePeek(m, { x, y, z: 2.1 }, { t: `${BNAME[b.t]} · ${D.villages[b.v].name}`, d: tk ? (tk.vida || "") : (BDESC[b.t] || "Construção nova.") });
+  }
+  for (const d of D.diary) if (d.m === m) say(d.x, "d", dataTxt(m));
+}
+
+// ======================================================================= painel
+let aba = "viajante", selected = null, lastPanel = 0;
+const conteudo = document.getElementById("conteudo");
+document.querySelectorAll("#abas button").forEach(b => b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x === b)); refreshPanel(true); });
+function fmt(n, d = 0) { return n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
+function lifestyle(vi, m) {
+  const base = ["Casa de troncos e palha, um só cômodo, chão de terra; dormem todos juntos perto do fogo.", "Pão escuro de centeio, caldo de couve, raramente carne.",
+    "Trabalho do nascer ao pôr do sol; o senhor fica com parte da colheita.", "Quase ninguém sabe ler; as notícias chegam pelo padre e pelos mercadores."];
+  const v = D.villages[vi], out = [];
+  if (hasTech(vi, "tijolos", m)) out.push(TECH.tijolos.vida); else out.push(base[0]);
+  if (hasTech(vi, "rotacao", m) || hasTech(vi, "moinho_vento", m)) out.push("Pão de trigo, nabo e queijo; carne no inverno porque o gado sobrevive à neve."); else out.push(base[1]);
+  if (hasTech(vi, "foral", m)) out.push(TECH.foral.vida + " Imposto baixo."); else out.push(vi === 1 && senhorAt(1, m) !== "conselho eleito" ? "Servos presos à terra; o Barão fica com quase um terço da colheita." : base[2]);
+  if (ST[vi].lit[m] > 30) out.push(`${fmt(ST[vi].lit[m])}% sabem ler. ` + (hasTech(vi, "imprensa", m) ? TECH.imprensa.vida : "")); else out.push(base[3]);
+  const keys = Object.entries(v.techs).filter(([k, mm]) => mm <= m).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter(k => !["tijolos", "imprensa", "foral", "rotacao"].includes(k)).slice(0, 4);
+  keys.forEach(k => TECH[k] && TECH[k].vida && out.push(TECH[k].vida));
+  return out;
+}
+function senhorAt(vi, m) {
+  const dead = (tag) => { const p = BYTAG[tag]; return p && p.d !== null && p.d <= m ? p : null; };
+  if (vi === 0) return hasTech(0, "foral", m) ? "conselho eleito" : dead("walter") ? "Sir Edmund Ashby" : "Sir Walter Ashby";
+  if (vi === 1) { const r = dead("rodrigo"); return r && r.cause === "revolta" ? "conselho eleito" : r ? "herdeiro do barão" : "Barão Roderick"; }
+  if (vi === 2) return dead("matilda") ? "Sir Robert Fenwick" : "Lady Matilda Fenwick";
+  return dead("goncalo") ? "Abade Lambert" : "Abade Godfrey";
+}
+function portrait(age) {
+  const [c, g] = mk(10, 15); const L = { tag: "viajante", old: age, skin: "#e7b48a" }; g.drawImage(spPerson(L, 0), 0, 0); return c.toDataURL();
+}
+function familyOf(p) { const kids = PEOPLE.filter(k => k.fa === p.id || k.mo === p.id); return kids; }
+function personLine(p, m) { const a = Math.floor(ageAt(p, Math.min(m, p.d ?? m))); return `${p.first} ${p.last}${alive(p, m) ? `, ${a} anos` : p.b > m ? " (ainda não nasceu)" : ` (†${D.start + Math.floor(p.d / 12)}, ${p.cause})`}`; }
+function refreshPanel(force) {
+  const now = performance.now(); if (!force && now - lastPanel < 400) return; lastPanel = now; const m = Math.floor(M);
+  if (aba === "viajante") {
+    const d = BYTAG.viajante, vivo = d && alive(d, m), age = d ? Math.floor(ageAt(d, Math.min(m, d.d ?? m))) : 34;
+    const ts = D.traveler.filter(x => x.y <= D.start + Math.floor(m / 12)).pop() || { saved: 0, techs: 0 };
+    const techsNow = D.techs.filter(t => t.m <= m).length;
+    let html = `<h3>DANIEL PRADO</h3><img class="portrait" src="${portrait(age)}" alt="Retrato em pixel de Daniel"><div class="kv">
+      <span>Origem</span><span>São Paulo, 2026</span><span>Idade</span><span>${d && m >= 3 ? age + " anos" : "–"}</span>
+      <span>Situação</span><span>${m < 3 ? "ainda em 2026" : vivo ? "vivo" : "morreu em 1371"}</span>
+      <span>No passado há</span><span>${m >= 3 ? Math.max(0, Math.floor((Math.min(m, d.d ?? m) - 3) / 12)) + " anos" : "–"}</span>
+      <span>Invenções</span><span>${techsNow} de ${D.techs.length}</span><span>Vidas salvas*</span><span>${fmt(ts.saved)}</span></div>
+      <div style="clear:both;font-size:10px;color:var(--ink2);margin:4px 0 8px">* mortes que Ashford teria tido com a mortalidade média das vizinhas.</div>`;
+    const fam = []; const ines = BYTAG.ines; if (ines && m >= ines.b) fam.push("Esposa: " + personLine(ines, m) + (m < 40 ? " (ainda não casados)" : ""));
+    if (d) familyOf(d).filter(k => k.b <= m).forEach(k => { fam.push((k.sex === "F" ? "Filha: " : "Filho: ") + personLine(k, m)); familyOf(k).filter(n => n.b <= m).forEach(n => fam.push("&nbsp;&nbsp;Neto(a): " + personLine(n, m))); });
+    if (fam.length) html += `<h3>FAMÍLIA</h3><div style="font-size:12px;line-height:1.5">${fam.slice(0, 14).join("<br>")}${fam.length > 14 ? `<br>… e mais ${fam.length - 14}` : ""}</div>`;
+    const ds = D.diary.filter(x => x.m <= m).slice(-6).reverse();
+    html += `<h3>DIÁRIO</h3>` + (ds.length ? ds.map(x => `<div class="diario"><b>${dataTxt(x.m)}</b>${x.x}</div>`).join("") : `<div class="ev q">O caderno ainda está em branco.</div>`);
+    conteudo.innerHTML = html;
+  } else if (aba === "aldeias") {
+    conteudo.innerHTML = D.villages.map((v, vi) => { const s = ST[vi]; const tags = [];
+      if (s.hunger[m] > 15) tags.push(`<span class="tag fome">FOME</span>`); if (S.plague[vi]) tags.push(`<span class="tag peste">PESTE</span>`);
+      if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push(`<span class="tag guerra">GUERRA</span>`); if (hasTech(vi, "foral", m)) tags.push(`<span class="tag livre">VILA LIVRE</span>`);
+      const techs = Object.entries(v.techs).filter(([k, mm]) => mm <= m).map(([k]) => TECH[k].nome);
+      return `<div class="card"><div class="nome"><span class="dot" style="background:${VCOL[vi]}"></span>${v.name}${tags.join("")}</div>
+        <div style="font-size:11px;color:var(--ink2);margin:2px 0 6px">${v.desc}</div><div class="kv">
+        <span>Senhor</span><span>${senhorAt(vi, m)}</span>
+        <span>Habitantes</span><span>${fmt(s.pop[m])} <small style="color:var(--ink2)">(eram ${fmt(s.pop[0])})</small></span>
+        <span>Expectativa de vida</span><span>${fmt(s.e0[m], 1)}</span><span>Mortes antes de 1 ano, por mil</span><span>${fmt(s.inf[m])}</span>
+        <span>Sabem ler</span><span>${fmt(s.lit[m])}%</span><span>Comida guardada</span><span>${fmt(s.food[m], 1)} meses</span>
+        <span>Riqueza por pessoa</span><span>${fmt(s.wealth[m], 1)} moedas</span><span>Força militar</span><span>${fmt(s.army[m])}</span>
+        <span>Colheita por lavrador</span><span>×${fmt(s.farm[m], 2)}</span><span>Novidades do futuro</span><span>${techs.length}</span></div>
+        <ul class="vida">${lifestyle(vi, m).map(x => `<li>${x}</li>`).join("")}</ul>
+        ${vi && techs.length ? `<div style="font-size:11px;color:var(--ink2);margin-top:4px">Copiou de Ashford: ${techs.slice(-5).join(", ")}${techs.length > 5 ? "…" : ""}</div>` : ""}</div>`; }).join("");
+  } else if (aba === "graficos") {
+    if (!force && conteudo.dataset.g === "1") { drawCharts(); return; }
+    conteudo.dataset.g = "1";
+    conteudo.innerHTML = `<div class="leg">${D.villages.map((v, i) => `<span><i class="dot" style="background:${VCOL[i]}"></i>${v.name}</span>`).join("")}</div>` +
+      CHARTS.map((c, i) => `<div class="grafico"><div class="gt"><b>${c.t}</b><small style="color:var(--ink2)">${c.u}</small></div><canvas data-i="${i}" aria-label="${c.t}"></canvas></div>`).join("") +
+      `<button id="bTab">Ver tabela por ano</button><div id="tabela"></div>`;
+    conteudo.querySelectorAll(".grafico canvas").forEach(cn => { cn.addEventListener("mousemove", chartHover); cn.addEventListener("mouseleave", () => { hoverX = null; dica.style.display = "none"; drawCharts(); }); });
+    document.getElementById("bTab").onclick = () => { const tb = document.getElementById("tabela"); if (tb.innerHTML) { tb.innerHTML = ""; return; }
+      const years = []; for (let y = 0; y < 50; y += 5) years.push(y); years.push(49);
+      tb.innerHTML = CHARTS.map(c => `<h3>${c.t}</h3><table><tr><th>Ano</th>${D.villages.map(v => `<th>${v.name}</th>`).join("")}</tr>` + years.map(y => `<tr><td>${D.start + y}</td>${D.villages.map((v, vi) => `<td>${fmt(ST[vi][c.k][y * 12 + 11], c.d || 0)}</td>`).join("")}</tr>`).join("") + `</table>`).join(""); };
+    drawCharts();
+  } else if (aba === "cronica") {
+    if (!force && conteudo.dataset.cm == m) return; conteudo.dataset.cm = m;
+    const evs = D.events.filter(e => e.m <= m).slice().reverse().slice(0, 120);
+    conteudo.innerHTML = evs.map(e => `<div class="ev" data-m="${e.m}"><div class="q">${dataTxt(e.m)}${e.v >= 0 ? " · " + D.villages[e.v].name : ""}</div><div class="t">${e.t}</div><div>${e.x}</div></div>`).join("") || "<div class='q'>Nada aconteceu ainda.</div>";
+    conteudo.querySelectorAll(".ev").forEach(el => el.onclick = () => seek(+el.dataset.m));
+  }
+  if (aba !== "graficos") conteudo.dataset.g = "0";
+}
+const CHARTS = [{ k: "pop", t: "Habitantes", u: "pessoas" }, { k: "e0", t: "Expectativa de vida ao nascer", u: "anos (tábua dos últimos 10 anos)", d: 1 },
+  { k: "inf", t: "Mortes antes de 1 ano", u: "por mil nascidos" }, { k: "lit", t: "Sabem ler", u: "% com 10+ anos" },
+  { k: "wealth", t: "Riqueza", u: "moedas por pessoa", d: 1 }, { k: "army", t: "Força militar", u: "índice" }];
+let hoverX = null; const dica = document.getElementById("dica");
+function chartHover(e) { const r = e.target.getBoundingClientRect(); hoverX = (e.clientX - r.left) / r.width; drawCharts();
+  const c = CHARTS[+e.target.dataset.i]; const mm = Math.round(hoverX * (NM - 1));
+  dica.innerHTML = `<b>${dataTxt(mm)}</b><br>${D.villages.map((v, vi) => `<span class="dot" style="background:${VCOL[vi]}"></span> ${v.name}: <b>${fmt(ST[vi][c.k][mm], c.d || 0)}</b>`).join("<br>")}`;
+  dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, e.clientX - 290) + "px"; dica.style.top = (e.clientY + 12) + "px"; }
+function drawCharts() {
+  const m = Math.floor(M);
+  conteudo.querySelectorAll(".grafico canvas").forEach(cn => {
+    const c = CHARTS[+cn.dataset.i], r = cn.getBoundingClientRect(); cn.width = r.width * DPR; cn.height = r.height * DPR; const g = cn.getContext("2d"); g.scale(DPR, DPR);
+    const w = r.width, h = r.height, pl = 36, pr = 8, pt = 8, pb = 18;
+    let mx = 0; ST.forEach(s => s[c.k].forEach(v => { if (v !== null && v > mx) mx = v; })); mx = mx * 1.08 || 1;
+    g.fillStyle = "#191919"; g.fillRect(0, 0, w, h); g.strokeStyle = "#2e2e2e"; g.lineWidth = 1; g.fillStyle = "#9c9c9c"; g.font = "10px Lucida Console, monospace";
+    for (let k = 0; k <= 3; k++) { const y = pt + (h - pt - pb) * (1 - k / 3); g.beginPath(); g.moveTo(pl, y); g.lineTo(w - pr, y); g.stroke(); g.fillText(fmt(mx * k / 3, mx < 10 ? 1 : 0), 2, y + 3); }
+    for (let y = 0; y < 50; y += 10) { const x = pl + (w - pl - pr) * (y * 12) / (NM - 1); g.fillText(D.start + y, x - 12, h - 4); }
+    ST.forEach((s, vi) => { g.strokeStyle = VCOL[vi]; g.lineWidth = 2; g.beginPath(); let started = false;
+      for (let i = 0; i <= m; i += 2) { const v = s[c.k][i]; if (v === null) { started = false; continue; } const x = pl + (w - pl - pr) * i / (NM - 1), y = pt + (h - pt - pb) * (1 - v / mx); if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y); } g.stroke(); });
+    const xm = pl + (w - pl - pr) * m / (NM - 1); g.strokeStyle = "#efefef"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(xm, pt); g.lineTo(xm, h - pb); g.stroke(); g.setLineDash([]);
+    if (hoverX !== null) { const xh = pl + (w - pl - pr) * hoverX; g.strokeStyle = "#9c9c9c"; g.beginPath(); g.moveTo(xh, pt); g.lineTo(xh, h - pb); g.stroke(); }
+  });
+}
+</script>
+<script>
+"use strict";
+// ======================================================================= controles
+const tempo = document.getElementById("tempo"), bPlay = document.getElementById("bPlay");
+function setBtn(id, on) { document.getElementById(id).classList.toggle("on", on); }
+function setPlaying(p) { playing = p; bPlay.textContent = p ? "⏸ Pausar" : "▶ Tocar"; if (!p && synth) synth.pause(); else if (synth) synth.resume(); if (curAudio) { if (p) curAudio.play().catch(() => {}); else curAudio.pause(); } }
+bPlay.onclick = () => setPlaying(!playing);
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { speed = +b.dataset.v; document.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); });
+document.getElementById("bVoz").onclick = (e) => { voiceOn = !voiceOn; setBtn("bVoz", voiceOn); if (!voiceOn) { if (synth) synth.cancel(); if (curAudio) { curAudio.pause(); } if (speaking && !curItem.silent) narEndAt = performance.now() + 1500; } };
+document.getElementById("bEspera").onclick = () => { waitNar = !waitNar; setBtn("bEspera", waitNar); };
+document.getElementById("bSeguir").onclick = () => { follow = !follow; setBtn("bSeguir", follow); if (follow) cam.z = Math.max(cam.z, 2.2); };
+document.getElementById("bCam").onclick = () => { autoCam = !autoCam; setBtn("bCam", autoCam); };
+document.getElementById("bMusica").onclick = () => { musicOn = !musicOn; setBtn("bMusica", musicOn); if (musicOn) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); nextNote = audio.currentTime + 0.1; } };
+tempo.oninput = () => seek(+tempo.value);
+function seek(m) { stopNar(); M = Math.max(0, Math.min(NM - 1, m)); curM = Math.floor(M); updateMonth(curM, true); refreshPanel(true); }
+document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return; if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); } if (e.code === "ArrowRight") seek(Math.floor(M) + 12); if (e.code === "ArrowLeft") seek(Math.floor(M) - 12); });
+// marcas da linha do tempo
+const marcas = document.getElementById("marcas"); const MCOL = { guerra: "#fbb315", peste: "#dc3c3d", epidemia: "#dc3c3d", tecnologia: "#8fd0ff", familia: "#f4efe0", revolta: "#fbb315", morte_viajante: "#f2c14e", fome: "#f18a59", relatorio: "#9c9c9c", balanco: "#f2c14e", opiniao: "#c9a0ff", senhor: "#c9a0ff", interacao: "#7cc455" };
+D.events.forEach(e => { if (!MCOL[e.k] || e.k === "difusao" || (e.k === "relatorio" && e.v > 0)) return; const i = document.createElement("i"); i.style.left = (e.m / (NM - 1) * 100) + "%"; i.style.background = MCOL[e.k]; i.title = `${dataTxt(e.m)} · ${e.t}`; i.onclick = () => seek(e.m); marcas.appendChild(i); });
+
+// arrastar e zoom
+let drag = null;
+cv.addEventListener("mousedown", (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; cv.classList.add("drag"); });
+addEventListener("mouseup", (e) => { if (drag && !drag.moved && e.target === cv) clickAt(e.clientX, e.clientY); drag = null; cv.classList.remove("drag"); });
+addEventListener("mousemove", (e) => { if (!drag) { hoverAt(e); return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; follow = false; setBtn("bSeguir", false); camT.active = false; camLock = null; } cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; });
+cv.addEventListener("wheel", (e) => { e.preventDefault(); const wx = cam.x + (e.clientX - W / 2) / cam.z, wy = cam.y + (e.clientY - H / 2) / cam.z; const nz = Math.max(0.3, Math.min(5, cam.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.x = wx - (e.clientX - W / 2) / nz; cam.y = wy - (e.clientY - H / 2) / nz; cam.z = nz; camT.active = false; camLock = null; }, { passive: false });
+function worldAt(x, y) { return [cam.x + (x - W / 2) / cam.z, cam.y + (y - H / 2) / cam.z]; }
+function agentAt(x, y) { const [wx, wy] = worldAt(x, y); let best = null, bd = 10; for (const a of agents.values()) { const d = Math.hypot(a.x - wx, a.y - 7 - wy); if (d < bd) { bd = d; best = a; } } return best; }
+function bldAt(x, y) { const [wx, wy] = worldAt(x, y); for (const b of S.blds) if (wx >= b.x * TS && wx <= (b.x + b.w) * TS && wy >= b.y * TS - 16 && wy <= (b.y + b.h) * TS) return b; return null; }
+function clickAt(x, y) {
+  const a = agentAt(x, y); const m = Math.floor(M);
+  if (a) { selected = a.p; const p = a.p, v = D.villages[a.vi]; const job = jobAt(p, m); const pai = p.fa !== null ? PEOPLE[p.fa] : null, mae = p.mo !== null ? PEOPLE[p.mo] : null, sp = p.sp !== null ? PEOPLE[p.sp] : null;
+    const kids = familyOf(p).filter(k => k.b <= m); const moves = []; for (let i = 0; i < p.res.length; i += 2) { const pid = p.res[i + 1]; if (pid >= 0) { const vv = PLOTS[pid].v; if (!moves.length || moves[moves.length - 1] !== vv) moves.push(vv); } }
+    dica.innerHTML = `<b style="color:var(--gold)">${p.first} ${p.last}</b><br>${Math.floor(ageAt(p, m))} anos · ${ageAt(p, m) < 13 ? "criança" : JOBN[job] || job || "–"}<br>Mora em ${v.name}${moves.length > 1 ? ` (veio de ${D.villages[moves[0]].name})` : ""}
+      ${p.lit !== null && p.lit <= m ? "<br>Sabe ler" : ""}${pai ? `<br>Pai: ${pai.first} ${pai.last}` : ""}${mae ? `<br>Mãe: ${mae.first} ${mae.last}` : ""}${sp ? `<br>Cônjuge: ${sp.first}` : ""}${kids.length ? `<br>Filhos: ${kids.length}` : ""}
+      ${p.d !== null ? `<br><small style="color:var(--ink2)">Vai morrer em ${D.start + Math.floor(p.d / 12)} (${p.cause})</small>` : ""}`;
+    dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, x + 14) + "px"; dica.style.top = (y + 10) + "px"; return; }
+  const b = bldAt(x, y);
+  if (b) { const tk = BTECH[b.t] && TECH[BTECH[b.t]]; dica.innerHTML = `<b style="color:var(--gold)">${BNAME[b.t] || b.t}</b> · ${D.villages[b.v].name}${b.a ? `<br><small>desde ${dataTxt(b.a)}</small>` : ""}${tk ? `<br>${tk.texto}` : ""}`; dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, x + 14) + "px"; dica.style.top = (y + 10) + "px"; return; }
+  dica.style.display = "none"; selected = null;
+}
+function hoverAt(e) { if (e.target !== cv) return; cv.style.cursor = agentAt(e.clientX, e.clientY) ? "pointer" : "grab"; }
+
+// ======================================================================= laço principal
+function loop(ts) {
+  const dt = Math.min(0.1, (ts - (lastTS || ts)) / 1000); lastTS = ts; frameT += dt;
+  pumpNarration(ts);
+  // só a fala segura o tempo; as passagens rápidas da câmera não
+  const holding = waitNar && ((speaking && !curItem.silent) || narQueue.some(x => !x.silent));
+  if (playing && !holding) { M += dt * speed / MONTH_SEC; if (M >= END_M) { M = END_M; if (!speaking && !narQueue.length) setPlaying(false); } }
+  velInfo.classList.toggle("parado", playing && holding); velInfo.textContent = playing && holding ? "⏸ narrando…" : `${speed}× · ${fmtAno(12 * MONTH_SEC / speed)} por ano`;
+  const mi = Math.floor(M);
+  if (mi !== curM) { const prev = curM; curM = mi; updateMonth(mi, false); if (prev >= 0 && mi > prev && mi - prev < 4) for (let k = prev + 1; k <= mi; k++) crossMonth(k); tempo.value = mi;
+    document.getElementById("data").textContent = dataTxt(mi); document.getElementById("ano").textContent = `ano ${Math.floor(mi / 12) + 1} de 50`; }
+  stepAgents(dt); stepCarts(dt * Math.min(4, speed));
+  // câmera
+  if (follow) { const d = BYTAG.viajante && agents.get(BYTAG.viajante.id); if (d) { cam.x += (d.x - cam.x) * Math.min(1, dt * 3); cam.y += (d.y - cam.y) * Math.min(1, dt * 3); } }
+  else if (camLock && autoCam) { const a = agents.get(camLock); if (a) { const k = Math.min(1, dt * 2); cam.x += (a.x - cam.x) * k; cam.y += (a.y - cam.y) * k; cam.z += (camT.z - cam.z) * k; } }
+  else if (camT.active) { const k = Math.min(1, dt * 1.6); cam.x += (camT.x - cam.x) * k; cam.y += (camT.y - cam.y) * k; cam.z += (camT.z - cam.z) * k; if (Math.hypot(camT.x - cam.x, camT.y - cam.y) < 2 && Math.abs(camT.z - cam.z) < 0.01) camT.active = false; }
+  drawWorld(mi, frameT);
+  if (Math.floor(frameT * 4) !== Math.floor((frameT - dt) * 4)) drawMini();
+  tickAvisos(ts);
+  musicTick();
+  if (aba === "graficos" && Math.floor(frameT * 2) !== Math.floor((frameT - dt) * 2)) drawCharts();
+  else refreshPanel(false);
+  requestAnimationFrame(loop);
+}
+// início
+const [vcx, vcy] = centerOf(0); focus(vcx, vcy + 40, 1.4, true);
+seek(0);
+document.getElementById("data").textContent = dataTxt(0);
+if (START_M > 3 || END_M < NM - 1) { const el = document.getElementById("introTeste"); el.style.display = "block"; el.textContent = `Trecho de teste: de ${dataTxt(START_M)} a ${dataTxt(END_M)}.`; }
+document.getElementById("bComecar").onclick = () => {
+  document.getElementById("intro").style.display = "none";
+  if (synth) { const u = new SpeechSynthesisUtterance(" "); synth.speak(u); }
+  if (START_M > 3) { seek(START_M); M = START_M + 0.01; curM = START_M; updateMonth(START_M, true); crossMonth(START_M); const [x, y] = centerOf(0); focus(x, y, 1.6, true); }
+  else { seek(0); M = 0; curM = -1; crossMonth(0);
+  for (let k = 1; k <= 3; k++) crossMonth(k);
+  M = 3.01; curM = 3; updateMonth(3, true); }
+  // narra as aberturas do mês 3 (abril de 1326)
+  setPlaying(true);
+};
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

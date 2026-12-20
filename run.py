@@ -8,6 +8,8 @@ Exemplos:
   python run.py compare --scenario no_electricity --pop 100 --years 1 --no-llm
   python run.py scenarios
   python run.py serve
+  python run.py aldeia --seed 7          (viajante do tempo numa aldeia medieval, 50 anos, pixel art)
+  python run.py narrar --seed 7          (narração em MP3 com uma voz da ElevenLabs)
 """
 from __future__ import annotations
 
@@ -226,6 +228,28 @@ def cmd_calibrate(a: argparse.Namespace) -> None:
     print(f"\n({time.time() - t0:.0f}s) Salvo em: {out}")
 
 
+def cmd_aldeia(a: argparse.Namespace) -> None:
+    from mini_vidas.medieval.export import build
+    out = RUNS_DIR / f"aldeia_seed{a.seed}"
+    print(f"Aldeia medieval: 4 aldeias, 50 anos (1326-1375), semente {a.seed}")
+    page = build(a.seed, out, progress=lambda s: print("  " + s))
+    print(f"\nAnimação: {page}\nAbra o arquivo no navegador (Chrome ou Edge têm vozes em português)"
+          f" ou rode `python run.py serve` e acesse http://127.0.0.1:{a.port}/aldeia/aldeia_seed{a.seed}")
+    if a.open:
+        import webbrowser
+        webbrowser.open(page.resolve().as_uri())
+
+
+def cmd_narrar(a: argparse.Namespace) -> None:
+    from mini_vidas.medieval.narrar import narrar
+    out = RUNS_DIR / f"aldeia_seed{a.seed}"
+    if not (out / "dados.json").exists():
+        sys.exit(f"Gere a história antes: python run.py aldeia --seed {a.seed}")
+    code = narrar(out, estimar=a.estimar, limite=a.limite, diario=a.com_diario)
+    if code:
+        sys.exit(code)
+
+
 def cmd_scenarios(_a) -> None:
     from mini_vidas.scenarios.base import list_scenarios, load_scenario
     for n in list_scenarios():
@@ -297,6 +321,19 @@ def main() -> None:
     s = sub.add_parser("serve", help="abrir o painel web")
     s.add_argument("--port", type=int, default=8000)
     s.set_defaults(fn=cmd_serve)
+
+    al = sub.add_parser("aldeia", help="aldeia medieval de 1326 recebe um viajante de 2026 (animação em pixel art)")
+    al.add_argument("--seed", type=int, default=7)
+    al.add_argument("--port", type=int, default=8000)
+    al.add_argument("--open", action="store_true", help="abrir a animação no navegador ao terminar")
+    al.set_defaults(fn=cmd_aldeia)
+
+    na = sub.add_parser("narrar", help="gerar a narração da aldeia em MP3 com uma voz da ElevenLabs")
+    na.add_argument("--seed", type=int, default=7)
+    na.add_argument("--estimar", action="store_true", help="só contar os caracteres, sem gastar créditos")
+    na.add_argument("--limite", type=int, default=None, help="parar depois de N caracteres")
+    na.add_argument("--com-diario", action="store_true", help="gravar também o diário de Daniel (por padrão ele usa a voz do navegador)")
+    na.set_defaults(fn=cmd_narrar)
 
     sc = sub.add_parser("scenarios", help="listar cenários")
     sc.set_defaults(fn=cmd_scenarios)

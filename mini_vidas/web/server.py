@@ -34,6 +34,14 @@ def index():
     return FileResponse(HERE / "index.html")
 
 
+@app.get("/aldeia/{name}")
+def aldeia(name: str):
+    path = (RUNS_DIR / name / "aldeia.html").resolve()
+    if RUNS_DIR.resolve() not in path.parents or not path.exists():
+        raise HTTPException(404, "animação não encontrada: rode `python run.py aldeia`")
+    return FileResponse(path)
+
+
 @app.get("/api/runs")
 def runs():
     out = []

@@ -205,6 +205,37 @@ Depois rode `python run.py run --scenario seca ...`. Regras disponíveis: `elect
 `water_scarcity`, `market_food_multiplier`, `medicine_multiplier`, `generators_fail`.
 Para cenários com lógica própria, escreva uma classe como `scenarios/no_electricity.py`.
 
+## Aldeia medieval: o viajante de 2026 (animação em pixel art)
+
+Em abril de 1326, um engenheiro brasileiro de 2026 acorda em **Ashford**, uma aldeia medieval de mil pessoas no norte da Inglaterra,
+e nunca mais consegue voltar. A simulação acompanha **50 anos (1326–1375)**, mês a mês, de todos os habitantes de
+quatro aldeias de mil pessoas, cada uma com o seu senhor feudal: Ashford recebe o viajante; **Blackmoor** (senhorio de um barão), **Ferrybridge** (porto do rio) e
+**Highcombe** (abadia) servem de comparação e só recebem as novidades devagar, pelo comércio, pelos livros e pelas guerras.
+
+```powershell
+python run.py aldeia --seed 7 --open
+```
+
+Gera `runs/aldeia_seed7/aldeia.html` (página única, abre direto no navegador) e `dados.json`. Também fica em
+`http://127.0.0.1:8000/aldeia/aldeia_seed7` com `python run.py serve`.
+
+- **Motor** (`mini_vidas/medieval/`): 1 tick = 1 mês. Cada pessoa nasce, cresce, ganha um ofício, casa, migra e
+  morre por regras (mortalidade por idade, fome, varíola de 1337, Peste Negra de 1348, guerras, partos).
+  As 29 invenções do viajante (água fervida, rotação de culturas, sabão, vacina, imprensa, aço, pólvora, quarentena,
+  penicilina rudimentar, máquina a vapor...) mudam as regras de Ashford: colheita, mortalidade, ofícios, comércio,
+  defesa e alfabetização. Lavradores viram artesãos conforme a produtividade sobe; famílias das vizinhas migram
+  quando Ashford fica melhor. Batalhas e a revolta de Blackmoor têm resultado calculado pela força de cada lado.
+- **Animação** (`mini_vidas/web/aldeia.html`): mapa em tiles de 16 px com rio, lago, florestas e estradas; casas de
+  palha que viram casas de tijolo e telha vermelha; campos que mudam com as estações e com a rotação de culturas;
+  cemitérios que crescem com as mortes; moinhos girando, caravanas de comércio, carroças de migrantes, exércitos.
+  Clique numa pessoa para ver nome, idade, ofício, família e de onde veio.
+- **Narração**: as vozes em português do próprio navegador (Web Speech API), uma para o narrador e outra para o
+  diário de Daniel. Com "Esperar narração" ligado, o tempo para enquanto a voz fala.
+- **Painel**: vida do viajante (família, diário, vidas salvas), comparação das aldeias (população, expectativa de vida
+  por tábua de vida, mortalidade infantil, alfabetização, riqueza, força militar, estilo de vida), gráficos e crônica.
+
+Outras sementes contam outras histórias (o cerco pode cair, a revolta pode ser esmagada): `--seed 3`, `--seed 11`.
+
 ## Estrutura
 
 ```
@@ -215,7 +246,8 @@ mini_vidas/
   world/    city, clock, resources (regras do mundo)
   scenarios/ base + no_electricity + *.yaml
   output/   store (SQLite), stats, report
-  web/      painel (FastAPI + Chart.js)
+  medieval/ aldeia de 1326 com o viajante de 2026 (dados, mapa, motor mensal, exportação)
+  web/      painel (FastAPI + Chart.js) e aldeia.html (animação em pixel art)
 tests/      pytest
 ```
 
@@ -224,3 +256,31 @@ tests/      pytest
 ```powershell
 python -m pytest -q tests
 ```
+
+### Narração com a sua voz (ElevenLabs)
+
+```powershell
+$env:ELEVENLABS_API_KEY = "<sua chave>"
+$env:ELEVENLABS_VOICE_ID = "<id da voz clonada>"
+python run.py narrar --seed 7 --estimar   # conta os caracteres, sem gastar créditos
+python run.py narrar --seed 7             # gera runs/aldeia_seed7/audio/*.mp3 e manifest.json
+```
+
+O player toca os MP3 quando a página é servida por HTTP junto da pasta `audio/`
+(por exemplo, `node mini_vidas/web/servir_aldeia.js runs/aldeia_seed7 8080`). Sem os áudios, usa as vozes do navegador.
+
+### Vídeo MP4 com narração e música
+
+Com a página servida (comando acima) e os áudios gerados:
+
+```powershell
+cd tools/video; npm install; pip install imageio-ffmpeg; cd ../..
+$env:FFMPEG = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+python tools/video/audio_prep.py runs/aldeia_seed7          # decodifica os MP3 e mede as durações
+python tools/video/musica.py runs/aldeia_seed7/video/musica.wav   # música de fundo original (3,6 min, dá a volta)
+node tools/video/render.js http://127.0.0.1:8080/ runs/aldeia_seed7/video 20   # grava os quadros (Chrome sem janela)
+python tools/video/montar.py runs/aldeia_seed7/video          # junta vídeo, voz e música
+```
+
+O `render.js` usa um relógio falso: cada narração dura exatamente o tempo do seu MP3, então a voz
+fica sincronizada com a legenda e a câmera. A música abaixa sozinha enquanto a voz fala.
