@@ -269,6 +269,21 @@ python run.py narrar --seed 7             # gera runs/aldeia_seed7/audio/*.mp3 e
 O player toca os MP3 quando a página é servida por HTTP junto da pasta `audio/`
 (por exemplo, `node mini_vidas/web/servir_aldeia.js runs/aldeia_seed7 8080`). Sem os áudios, usa as vozes do navegador.
 
+### Ver no celular (modo tela limpa)
+
+Acrescente `?limpo` ao endereço (por exemplo, `http://<ip do PC>:8080/?limpo`). Some todo o menu: ficam só o mapa,
+os rótulos da câmera e a legenda da narração. Um toque na tela começa a história com a música de alaúde ligada e o
+narrador com a voz gravada (o celular só deixa tocar som depois de um toque); tocar no mapa pausa e continua.
+No Android a página entra em tela cheia e mantém a tela acesa. O servidor Node entrega os MP3 em pedaços (`Range`),
+que é como o Safari do iPhone exige. Para abrir fora de casa, um túnel como `ngrok http 8080` dá um endereço público.
+
+### Inglês
+
+O seletor 🇧🇷/🇺🇸 no menu (ou `?lang=en`) troca a interface e todo o texto da história para o inglês; navegadores em
+inglês já abrem assim. As traduções ficam em `mini_vidas/medieval/traducoes_en.json` (texto em português → inglês) e
+são embutidas na página por `export.pagina`; uma seed nova reaproveita as frases que se repetem, e as que faltarem
+aparecem em português (a geração da página avisa quantas). Em inglês, narrador e diário usam as vozes do navegador.
+
 ### Vídeo MP4 com narração e música
 
 Com a página servida (comando acima) e os áudios gerados:

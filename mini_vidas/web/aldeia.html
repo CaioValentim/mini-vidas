@@ -81,6 +81,15 @@
   .portrait { width:96px; height:120px; image-rendering:pixelated; background:#26345f; border:2px solid var(--edge); border-radius:4px; float:left; margin-right:10px; }
   .barra { height:8px; background:#2b3560; border-radius:3px; overflow:hidden; margin-top:2px; }
   .barra i { display:block; height:100%; background:var(--gold); }
+  body.limpo #topo, body.limpo #painel, body.limpo #mini, body.limpo #linha, body.limpo #avisos, body.limpo #intro, body.limpo #dica { display:none !important; }
+  body.limpo #legenda { left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); }
+  body.limpo #legenda .win { font-size:clamp(13px, 3.6vw, 17px); padding:8px 12px; opacity:.94; }
+  #toque { position:absolute; inset:0; z-index:20; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px;
+    background:#0b0f1ee6; color:var(--gold); text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  body.limpo #toque { display:flex; }
+  #toque b { font-size:clamp(20px, 6vw, 30px); letter-spacing:1px; text-shadow:2px 2px 0 #000; }
+  #toque span { color:var(--ink); font-size:14px; }
+  #toque i { font-style:normal; font-size:56px; border:3px solid var(--edge); border-radius:50%; width:96px; height:96px; display:flex; align-items:center; justify-content:center; background:#26345f; }
   @media (max-width: 900px) { #painel { width:300px; } #linha, #legenda { right:320px; } #mini { display:none; } #avisos { width:calc(100vw - 340px); left:10px; transform:none; min-width:0; } .aviso b { font-size:16px; } .aviso small { font-size:14px; } }
 </style>
 </head>
@@ -88,7 +97,7 @@
 <canvas id="mundo"></canvas>
 
 <div id="topo" class="win">
-  <span class="titulo">O VIAJANTE DE 2026</span>
+  <span class="titulo" id="uTitulo">O VIAJANTE DE 2026</span>
   <span id="data">abril de 1326</span><span id="ano"></span>
   <span class="sep"></span>
   <div class="grupo">
@@ -105,9 +114,12 @@
     <button id="bMusica" title="Música de alaúde">♪ Música</button>
   </div>
   <div class="grupo">
-    <label>Narrador <select id="selN" title="Voz do narrador"></select></label>
+    <label><span id="uNarr">Narrador</span> <select id="selN" title="Voz do narrador"></select></label>
     <label>Daniel <select id="selD" title="Voz de Daniel (diário)"></select></label>
     <span id="vozInfo" style="display:none;color:var(--gold)"></span>
+  </div>
+  <div class="grupo">
+    <select id="selLang" title="Idioma / Language" aria-label="Idioma / Language"><option value="pt">🇧🇷 Português</option><option value="en">🇺🇸 English</option></select>
   </div>
 </div>
 
@@ -130,9 +142,12 @@
 <div id="dica" class="win"></div>
 <div id="avisos"></div>
 
+<div id="toque" role="button" aria-label="Começar"><b id="toqueT">O VIAJANTE DE 2026</b><i>▶</i><span id="toqueS">Toque na tela para começar</span></div>
 <div id="intro">
   <div class="win">
-    <h1>O Viajante de 2026</h1>
+    <button id="bLangIntro" style="float:right">🌐 English</button>
+    <h1 id="uH1">O Viajante de 2026</h1>
+    <div id="introPT">
     <p>Em abril de 1326, depois de uma tempestade, um engenheiro brasileiro de 2026 acorda num campo de centeio
       de <b>Ashford</b>, uma aldeia medieval de mil pessoas no norte da Inglaterra. Ele nunca mais vai voltar.</p>
     <p>Esta é uma simulação de <b>50 anos</b> com cada habitante das quatro aldeias do vale: nascimentos, casamentos,
@@ -143,6 +158,19 @@
     <p style="color:var(--ink2);font-size:12px">Arraste para mover o mapa, use a roda do mouse para zoom, clique numa pessoa ou num prédio para saber quem é.
       A câmera vai até onde a história acontece e mostra o que é cada construção nova.
       O narrador usa a voz gravada, se houver; o diário de Daniel usa uma voz masculina do navegador.</p>
+    </div>
+    <div id="introEN" style="display:none">
+    <p>In April 1326, after a storm, a Brazilian engineer from 2026 wakes up in a rye field in
+      <b>Ashford</b>, a medieval village of a thousand people in the north of England. He will never go back.</p>
+    <p>This is a <b>50-year</b> simulation of every inhabitant of the four villages in the valley: births, marriages,
+      trades, famine, plague, wars and migration. All four start out the same, with a thousand
+      people and a feudal lord each. Only Ashford gets the traveler; <b>Blackmoor</b> (Baron Roderick's),
+      <b>Ferrybridge</b> (Lady Matilda's) and <b>Highcombe</b> (Abbot Godfrey's) show what it would have been like without him,
+      and what they think of the neighbor that is changing too fast.</p>
+    <p style="color:var(--ink2);font-size:12px">Drag to move the map, use the mouse wheel to zoom, click a person or a building to learn who or what it is.
+      The camera goes where the story happens and shows what each new building is.
+      In English, the narrator and Daniel's diary are read by your browser's voices (pick them at the top).</p>
+    </div>
     <p id="introTeste" style="display:none;color:var(--gold)"></p>
     <button class="big" id="bComecar">▶ Começar a história</button>
   </div>
@@ -150,6 +178,7 @@
 
 <script id="dados" type="application/json">/*__DADOS__*/</script>
 <script id="audios" type="application/json">/*__AUDIOS__*/</script>
+<script id="en" type="application/json">/*__EN__*/</script>
 <script>
 "use strict";
 // ======================================================================= dados
@@ -158,7 +187,15 @@ const TS = 16, MW = D.map.w, MH = D.map.h, NM = D.months;
 const TILES = D.map.tiles;
 const VCOL = ["#338ced", "#e76624", "#00a888", "#d28e05"];
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
-const dataTxt = m => `${MESES[m % 12]} de ${D.start + Math.floor(m / 12)}`;
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// ---- idioma (pt / en): os textos da história vêm traduzidos em <script id="en"> ({ fnv(texto em português): texto em inglês })
+const EN = (() => { try { return JSON.parse(document.getElementById("en").textContent) || {}; } catch (e) { return {}; } })();
+const HAS_EN = Object.keys(EN).length > 0;
+let LANG = (() => { const q = new URLSearchParams(location.search).get("lang"); const l = q || localStorage.getItem("lang") || (/^pt/i.test(navigator.language || "pt") ? "pt" : "en"); return l === "en" && HAS_EN ? "en" : "pt"; })();
+const T = (pt, en) => LANG === "en" ? en : pt;
+const LCACHE = new Map();
+function L(t) { if (LANG !== "en" || !t) return t; let r = LCACHE.get(t); if (r === undefined) { r = EN[fnv(t)] || t; LCACHE.set(t, r); } return r; }
+const dataTxt = m => LANG === "en" ? `${MONTHS[m % 12]} ${D.start + Math.floor(m / 12)}` : `${MESES[m % 12]} de ${D.start + Math.floor(m / 12)}`;
 const tile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "g" : TILES[y * MW + x];
 function hash(a, b = 0, c = 0) { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
@@ -188,6 +225,30 @@ const BNAME = { igreja:"Igreja", poco:"Poço", chafariz:"Chafariz com bomba d'á
   maquina_vapor:"Máquina a vapor", moinho_vento:"Moinho de vento", moinho_agua:"Moinho d'água", serraria:"Serraria movida a água",
   castelo:"Castelo de Blackmoor", mosteiro:"Abadia de Highcombe", solar:"Solar do senhor", capela:"Capela", cais:"Cais", igreja_peq:"Igreja", poco_plot:"Poço",
   mercado_plot:"Mercado do peixe" };
+const JOBN_EN = { lavrador:"farmer", pastor:"shepherd", pescador:"fisher", ferreiro:"blacksmith", carpinteiro:"carpenter",
+  tecelao:"weaver", oleiro:"potter", moleiro:"miller", padre:"priest", monge:"monk", soldado:"soldier", nobre:"noble",
+  mercador:"merchant", curandeiro:"healer", saboeiro:"soapmaker", vidreiro:"spectacle maker", mestre:"schoolteacher",
+  impressor:"printer", enfermeiro:"nurse", medico:"doctor", engenheiro:"engineer", pedreiro:"mason", viajante:"time traveler" };
+const BNAME_EN = { igreja:"Church", poco:"Well", chafariz:"Fountain with water pump", mercado:"Fair", paco:"Town Hall (elected council)",
+  estatua:"Statue of Daniel Prado", cemiterio:"Graveyard", casa_viajante:"House of Daniel and Agnes", oficina:"The traveler's workshop",
+  forja:"Forge", forja_alta:"Blast furnace (steel)", escola:"School", saboaria:"Soap works", vidraria:"Glassworks and spectacles",
+  tecelagem:"Weaving shed (spinning wheel and treadle loom)", olaria:"Brick and tile works", tipografia:"Print shop (movable type)",
+  hospital:"Hospital", celeiro:"Stone granary (on stilts)", lazareto:"Quarantine pesthouse", universidade:"School of medicine and engineering",
+  maquina_vapor:"Steam engine", moinho_vento:"Windmill", moinho_agua:"Water mill", serraria:"Water-powered sawmill",
+  castelo:"Blackmoor Castle", mosteiro:"Highcombe Abbey", solar:"Lord's manor house", capela:"Chapel", cais:"Quay", igreja_peq:"Church", poco_plot:"Well",
+  mercado_plot:"Fish market" };
+const BDESC_EN = { solar: "The feudal lord's stone house: from here he takes his share of the harvest.", estatua: "Daniel with spectacles and a book in his hand.",
+  paco: "Where the council elected by the villagers meets.", casa_viajante: "Where Daniel lives.", oficina: "Where Daniel draws and tests his inventions.",
+  bateria: "Cannons on the wall." };
+const CAUSE_EN = { "tosse":"whooping cough", "parto":"childbirth", "disenteria":"dysentery", "doença de recém-nascido":"newborn illness", "velhice":"old age",
+  "varíola":"smallpox", "peste":"plague", "infecção":"infection", "guerra":"war", "fome":"famine", "febre (infecção)":"fever (infection)", "febre":"fever",
+  "sarampo":"measles", "acidente":"accident", "pneumonia":"pneumonia", "violência":"violence", "revolta":"revolt" };
+const SEN_EN = { "conselho eleito":"elected council", "herdeiro do barão":"the baron's heir", "Barão Roderick":"Baron Roderick", "Abade Godfrey":"Abbot Godfrey", "Abade Lambert":"Abbot Lambert" };
+const jobN = j => (LANG === "en" ? JOBN_EN : JOBN)[j] || j;
+const bName = t => (LANG === "en" ? BNAME_EN : BNAME)[t];
+const bDesc = t => (LANG === "en" ? BDESC_EN : BDESC)[t];
+const causeN = c => LANG === "en" ? (CAUSE_EN[c] || c) : c;
+const senN = x => LANG === "en" ? (SEN_EN[x] || x) : x;
 const BDESC = { solar: "Casa de pedra do senhor feudal: dali ele cobra a sua parte da colheita.", estatua: "Daniel de óculos e com um livro na mão.",
   paco: "Onde o conselho eleito pelos moradores se reúne.", casa_viajante: "Onde Daniel vive.", oficina: "Onde Daniel desenha e testa as invenções.",
   bateria: "Canhões na muralha." };
@@ -549,6 +610,7 @@ const cv = document.getElementById("mundo"), ctx = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 0, z: 2 }, camT = { x: 0, y: 0, z: 2, active: false };
 const QS = new URLSearchParams(location.search);
+const LIMPO = QS.has("limpo"); // ?limpo: só o mapa, música e voz gravada (para ver no celular)
 const ymToM = (q, dflt) => { const v = QS.get(q); if (!v) return dflt; const [y, mo] = v.split(/[-\/]/).map(Number); return Math.max(0, Math.min(D.months - 1, (y - D.start) * 12 + ((mo || 1) - 1))); };
 const START_M = Math.max(3, ymToM("de", 3)), END_M = Math.max(START_M + 1, ymToM("ate", D.months - 1));
 let M = 3, curM = -1, playing = false, speed = 1, follow = false, autoCam = true, waitNar = true, voiceOn = true;
@@ -561,7 +623,7 @@ function resize() { DPR = window.devicePixelRatio || 1; W = innerWidth; H = inne
 addEventListener("resize", resize); resize();
 
 function centerOf(vi) { const v = D.villages[vi]; return [v.center[0] * TS + 8, v.center[1] * TS + 8]; }
-function focus(x, y, z, instant) { camT.x = x; camT.y = y; camT.z = z || cam.z; camT.active = true; if (instant) { cam.x = x; cam.y = y; cam.z = camT.z; } }
+function focus(x, y, z, instant) { camT.x = x; camT.y = y; camT.z = (z || cam.z) * (z && LIMPO ? Math.min(1, Math.max(0.55, Math.min(innerWidth, innerHeight) / 800)) : 1); camT.active = true; if (instant) { cam.x = x; cam.y = y; cam.z = camT.z; } }
 
 // ======================================================================= atualização mensal
 const plotOcc = (pl, m) => { for (let i = 0; i < pl.iv.length; i += 2) if (pl.iv[i] <= m && m < pl.iv[i + 1]) return true; return false; };
@@ -615,7 +677,7 @@ function updateMonth(m, jumped) {
   }
   for (const id of [...agents.keys()]) if (!seen.has(id)) agents.delete(id);
   if (jumped) carts.length = 0;
-  tempo.value = m; document.getElementById("data").textContent = dataTxt(m); document.getElementById("ano").textContent = `ano ${Math.floor(m / 12) + 1} de 50`;
+  tempo.value = m; document.getElementById("data").textContent = dataTxt(m); document.getElementById("ano").textContent = T(`ano ${Math.floor(m / 12) + 1} de 50`, `year ${Math.floor(m / 12) + 1} of 50`);
   refreshPanel(false);
 }
 function roadBetween(a, b) {
@@ -769,7 +831,7 @@ function drawWorld(m, t) {
   D.villages.forEach((v, vi) => { const [x, y] = centerOf(vi); const r = (S.radius[vi] + 3) * TS; const lx = sx(x), ly = sy(y - r);
     if (lx < -200 || lx > W + 200 || ly < -40 || ly > H + 40) return;
     ctx.font = `bold ${cam.z < 1 ? 13 : 15}px Lucida Console, monospace`; const pop = S.pop ? S.pop[vi] : 0;
-    let txt = `${v.name.toUpperCase()} · ${pop}`; const tags = []; if (S.hunger[vi] > 15) tags.push("FOME"); if (S.plague[vi]) tags.push("PESTE"); if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push("GUERRA");
+    let txt = `${v.name.toUpperCase()} · ${pop}`; const tags = []; if (S.hunger[vi] > 15) tags.push(T("FOME", "FAMINE")); if (S.plague[vi]) tags.push(T("PESTE", "PLAGUE")); if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push(T("GUERRA", "WAR"));
     if (tags.length) txt += "  ⚠ " + tags.join(" ");
     const tw = ctx.measureText(txt).width + 18; ctx.fillStyle = "#141c36e0"; ctx.fillRect(lx - tw / 2, ly - 13, tw, 24); ctx.strokeStyle = VCOL[vi]; ctx.lineWidth = 2; ctx.strokeRect(lx - tw / 2, ly - 13, tw, 24);
     ctx.fillStyle = "#f4efe0"; ctx.textAlign = "center"; ctx.fillText(txt, lx, ly + 4); ctx.textAlign = "left"; });
@@ -854,29 +916,37 @@ const legBox = document.getElementById("legBox"), legQuem = document.getElementB
 function fnv(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
 // a lista de áudios vem embutida na página (funciona aberta com duplo clique); senão, pede ao servidor
 const AUD_EMB = (() => { try { return JSON.parse(document.getElementById("audios").textContent); } catch (e) { return null; } })();
-(AUD_EMB ? Promise.resolve(AUD_EMB) : fetch("audio/manifest.json").then(r => r.ok ? r.json() : null)).then(j => { if (j && j.files) { AUD = j; const n = Object.keys(j.files).length; const el = document.getElementById("vozInfo"); el.textContent = `🎙 narrador gravado (${n} trechos)`; el.style.display = "inline";
-  loadVoices(); const sN = document.getElementById("selN"); if (QS.get("voz") !== "navegador" && (localStorage.getItem("vozN") || REC) === REC) sN.value = REC; syncVoiceUI(); } }).catch(() => {});
+(AUD_EMB ? Promise.resolve(AUD_EMB) : fetch("audio/manifest.json").then(r => r.ok ? r.json() : null)).then(j => { if (j && j.files) { AUD = j; const n = Object.keys(j.files).length; const el = document.getElementById("vozInfo"); el.textContent = `🎙 narrador gravado (${n} trechos)`; el.style.display = LANG === "pt" ? "inline" : "none";
+  loadVoices(); const sN = document.getElementById("selN"); if (LANG === "pt" && QS.get("voz") !== "navegador" && (LIMPO || (localStorage.getItem("vozN") || REC) === REC)) sN.value = REC; syncVoiceUI(); } }).catch(() => {});
 // a voz gravada (ElevenLabs) aparece como a primeira opção da lista do narrador
 const REC = "__gravada";
-function useRec() { return !!AUD && document.getElementById("selN").value === REC; }
-function syncVoiceUI() { document.getElementById("selN").title = useRec() ? "Narrador com a sua voz gravada" : "Voz do narrador (do navegador)"; }
+const recEl = new Audio(); recEl.preload = "auto";
+function useRec() { return LANG === "pt" && !!AUD && document.getElementById("selN").value === REC; }
+const vozKey = k => LANG === "en" ? k + "_en" : k;
+function syncVoiceUI() { document.getElementById("selN").title = useRec() ? "Narrador com a sua voz gravada" : T("Voz do narrador (do navegador)", "Narrator voice (from your browser)"); }
 function sample(who) { if (!synth || (who !== "d" && useRec()) || (speaking && curItem && !curItem.silent && voiceOn)) return; const v = synth.getVoices().find(x => x.name === document.getElementById(who === "d" ? "selD" : "selN").value); synth.cancel();
-  const u = new SpeechSynthesisUtterance(who === "d" ? "Eu sou Daniel. Este é o meu diário." : "Eu sou o narrador desta história."); if (v) { u.voice = v; u.lang = v.lang; } u.rate = 1.02 * narRate(); synth.speak(u); }
-document.getElementById("selN").onchange = () => { localStorage.setItem("vozN", document.getElementById("selN").value); syncVoiceUI();
+  const u = new SpeechSynthesisUtterance(who === "d" ? T("Eu sou Daniel. Este é o meu diário.", "I am Daniel. This is my diary.") : T("Eu sou o narrador desta história.", "I am the narrator of this story.")); if (v) { u.voice = v; u.lang = v.lang; } u.rate = 1.02 * narRate(); synth.speak(u); }
+document.getElementById("selN").onchange = () => { localStorage.setItem(vozKey("vozN"), document.getElementById("selN").value); syncVoiceUI();
   // se o narrador está falando, recomeça o trecho com a voz nova
   if (speaking && curItem && !curItem.silent && curItem.who !== "d") { const it = curItem; if (synth) synth.cancel(); endNar(); narQueue.unshift(it); } else sample("n"); };
-document.getElementById("selD").onchange = () => { localStorage.setItem("vozD", document.getElementById("selD").value); sample("d"); };
+document.getElementById("selD").onchange = () => { localStorage.setItem(vozKey("vozD"), document.getElementById("selD").value); sample("d"); };
 function loadVoices() {
-  if (!synth) { if (AUD) { const sN = document.getElementById("selN"); if (!sN.querySelector(`option[value="${REC}"]`)) { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sN.prepend(o); } sN.value = REC; } return; } const raw = synth.getVoices(); voices = raw.filter(v => /^pt/i.test(v.lang));
-  const all = [...voices, ...raw.filter(v => !/^pt/i.test(v.lang))];
+  const LP = LANG === "en" ? /^en/i : /^pt/i, LF = LANG === "en" ? /en-US/i : /pt-BR/i;
+  if (!synth) { if (AUD && LANG === "pt") { const sN = document.getElementById("selN"); if (!sN.querySelector(`option[value="${REC}"]`)) { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sN.prepend(o); } sN.value = REC; } return; } const raw = synth.getVoices(); voices = raw.filter(v => LP.test(v.lang));
+  const all = [...voices, ...raw.filter(v => !LP.test(v.lang))];
   const fill = (sel, prefer, saved) => { const cur = sel.value || saved; sel.innerHTML = "";
-    if (sel.id === "selN" && AUD) { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sel.appendChild(o); if (cur === REC) { all.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); }); sel.value = REC; return; } } all.forEach((v, i) => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); });
-    if (cur && all.some(v => v.name === cur)) sel.value = cur; else { const p = prefer.map(rx => all.find(v => rx.test(v.name) && /pt-BR/i.test(v.lang)) || all.find(v => rx.test(v.name))).find(Boolean) || all.find(v => /pt-BR/i.test(v.lang)) || all[0]; if (p) sel.value = p.name; } };
+    if (sel.id === "selN" && AUD && LANG === "pt") { const o = document.createElement("option"); o.value = REC; o.textContent = "🎙 Minha voz (gravada)"; sel.appendChild(o); if (cur === REC) { all.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); }); sel.value = REC; return; } } all.forEach((v, i) => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name.replace(/Microsoft |Google | - .*$|\(.*\)/g, "").trim().slice(0, 22)} (${v.lang})`; sel.appendChild(o); });
+    if (cur && all.some(v => v.name === cur)) sel.value = cur; else { const p = prefer.map(rx => all.find(v => rx.test(v.name) && LF.test(v.lang)) || all.find(v => rx.test(v.name) && LP.test(v.lang))).find(Boolean) || all.find(v => LF.test(v.lang)) || voices[0] || all[0]; if (p) sel.value = p.name; } };
+  if (LANG === "en") {
+    fill(document.getElementById("selN"), [/Aria/i, /Jenny/i, /Zira/i, /Samantha/i, /Google US English/i, /Libby/i, /Sonia/i, /Hazel/i, /female/i], localStorage.getItem("vozN_en"));
+    fill(document.getElementById("selD"), [/Guy/i, /Christopher/i, /Eric/i, /David/i, /Mark/i, /Alex/i, /Ryan/i, /Google UK English Male/i, /George/i, /\bmale/i], localStorage.getItem("vozD_en"));
+  } else {
   fill(document.getElementById("selN"), [/Francisca/i, /Thalita/i, /Maria/i, /Luciana/i, /Google português/i, /Raquel/i], localStorage.getItem("vozN"));
   fill(document.getElementById("selD"), [/Antonio/i, /Daniel/i, /Donato/i, /Fabio/i, /Ricardo/i, /Felipe/i, /Julio/i, /Duarte/i, /male|masculin/i], localStorage.getItem("vozD"));
+  }
   // narrador e Daniel começam com vozes diferentes quando o aparelho tem mais de uma
   const sN = document.getElementById("selN"), sD = document.getElementById("selD");
-  if (sN.value !== REC && sN.value === sD.value && all.length > 1 && !localStorage.getItem("vozD")) { const alt = all.find(v => v.name !== sN.value && v.lang.slice(0, 2) === (all.find(x => x.name === sN.value) || all[0]).lang.slice(0, 2)) || all.find(v => v.name !== sN.value); if (alt) sD.value = alt.name; }
+  if (sN.value !== REC && sN.value === sD.value && all.length > 1 && !localStorage.getItem(vozKey("vozD"))) { const alt = all.find(v => v.name !== sN.value && v.lang.slice(0, 2) === (all.find(x => x.name === sN.value) || all[0]).lang.slice(0, 2)) || all.find(v => v.name !== sN.value); if (alt) sD.value = alt.name; }
 }
 if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
 // extra: { ev } para eventos, { silent, ms, tgt, label } para passagens rápidas da câmera
@@ -884,7 +954,7 @@ function say(text, who, title, extra) { narQueue.push(Object.assign({ text, who,
 // ½× fala mais devagar; 2×, 4× e 8× falam mais depressa (sem mudar o tom)
 const RATE = { 0.5: 0.9, 1: 1, 2: 1.2, 4: 1.4, 8: 1.6 };
 const narRate = () => RATE[speed] || 1;
-function fmtAno(sec) { return sec >= 1 ? `${Math.round(sec)} s` : `${sec.toFixed(1).replace(".", ",")} s`; }
+function fmtAno(sec) { return sec >= 1 ? `${Math.round(sec)} s` : `${LANG === "en" ? sec.toFixed(1) : sec.toFixed(1).replace(".", ",")} s`; }
 const velInfo = document.getElementById("velInfo");
 function sentences(t) { return t.match(/[^.!?]+[.!?]*\s*/g) || [t]; }
 function pumpNarration(now) {
@@ -893,21 +963,22 @@ function pumpNarration(now) {
   const it = narQueue.shift(); speaking = true; curItem = it; narFallback = false; narStart = now;
   applyCam(it, now);
   if (it.silent) { narEndAt = now + (it.ms || 2600) / Math.min(2, speed); return; }
-  legBox.style.display = "block"; legQuem.textContent = it.who === "d" ? "Diário de Daniel" + (it.title ? " · " + it.title : "") : "Narrador" + (it.title ? " · " + it.title : ""); legQuem.className = "quem" + (it.who === "d" ? " d" : ""); legTxt.textContent = it.text;
-  const readMs = Math.max(4, it.text.split(/\s+/).length / 2.6) * 1000 / narRate(); narEndAt = now + readMs;
+  legBox.style.display = "block"; const txt = L(it.text), ttl = it.who === "d" ? it.title : L(it.title);
+  legQuem.textContent = (it.who === "d" ? T("Diário de Daniel", "Daniel's diary") : T("Narrador", "Narrator")) + (ttl ? " · " + ttl : ""); legQuem.className = "quem" + (it.who === "d" ? " d" : ""); legTxt.textContent = txt;
+  const readMs = Math.max(4, txt.split(/\s+/).length / 2.6) * 1000 / narRate(); narEndAt = now + readMs;
   if (!voiceOn) return;
   const rec = it.who !== "d" && useRec() && AUD.files[fnv(it.text)];
   if (rec) {
-    curAudio = new Audio(rec); curAudio.playbackRate = narRate(); curAudio.preservesPitch = true;
+    curAudio = recEl; curAudio.muted = false; curAudio.src = rec; curAudio.playbackRate = narRate(); curAudio.preservesPitch = true;
     curAudio.onended = () => { if (speaking && curItem === it) endNar(); };
     const fail = () => { narFallback = true; narEndAt = narStart + readMs; };
     curAudio.onerror = fail; curAudio.play().catch(fail); narEndAt = now + 300000; return;
   }
   if (synth && (voices.length || synth.getVoices().length)) {
-    synth.cancel(); const parts = sentences(it.text); const vname = document.getElementById(it.who === "d" ? "selD" : "selN").value;
+    synth.cancel(); const parts = sentences(txt); const vname = document.getElementById(it.who === "d" ? "selD" : "selN").value;
     const v = synth.getVoices().find(x => x.name === vname); let left = parts.length;
     const sameVoice = !useRec() && document.getElementById("selD").value === document.getElementById("selN").value;
-    parts.forEach((s) => { const u = new SpeechSynthesisUtterance(s.trim()); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "pt-BR"; u.rate = 1.02 * narRate();
+    parts.forEach((s) => { const u = new SpeechSynthesisUtterance(s.trim()); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = T("pt-BR", "en-US"); u.rate = 1.02 * narRate();
       u.pitch = it.who === "d" ? (sameVoice ? 0.8 : 1) : 1; u.onend = () => { if (--left <= 0 && speaking && !narFallback && curItem === it) endNar(); };
       u.onerror = (ev) => { if (ev.error === "interrupted" || ev.error === "canceled") return; narFallback = true; narEndAt = narStart + readMs; }; synth.speak(u); });
     narEndAt = now + 120000; // segurança
@@ -926,14 +997,14 @@ function bldOfTech(tk, vi) { const bt = Object.keys(BTECH).find(b => BTECH[b] ==
 function bCenter(b) { return [(b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS]; }
 function evTarget(e) {
   const vi = e.cv !== undefined ? e.cv : e.v;
-  if (e.k === "guerra" || e.k === "revolta") { const w = D.wars.find(w => Math.abs(w.a - e.m) <= 3); if (w) { const [base] = warBase(w, e.m + 1); return { x: base[0], y: base[1] - 40, z: 1.5, label: { t: e.t, d: w.name } }; } }
+  if (e.k === "guerra" || e.k === "revolta") { const w = D.wars.find(w => Math.abs(w.a - e.m) <= 3); if (w) { const [base] = warBase(w, e.m + 1); return { x: base[0], y: base[1] - 40, z: 1.5, label: { t: L(e.t), d: L(w.name) } }; } }
   if (vi < 0 || vi === undefined) return { x: MW * TS / 2, y: MH * TS / 2, z: e.cz || fitZoom(), label: null };
-  const v = D.villages[vi]; let [x, y] = centerOf(vi), z = e.cz || 1.8, label = { t: e.t, d: v.name };
+  const v = D.villages[vi]; let [x, y] = centerOf(vi), z = e.cz || 1.8, label = { t: L(e.t), d: v.name };
   const tk = (e.k === "tecnologia" || e.k === "difusao") && techOfEvent(e);
-  if (tk) { const b = bldOfTech(tk, vi); if (b) [x, y] = bCenter(b); z = 2.1; label = { t: e.k === "difusao" ? `${v.name} copia: ${tk.nome}` : tk.nome, d: tk.vida || "" }; }
-  else if (e.k === "senhor") { const b = D.buildings.find(b => b.v === vi && ["solar", "castelo", "mosteiro"].includes(b.t)); if (b) [x, y] = bCenter(b); z = 2.0; label = { t: e.t, d: v.senhor ? `${BNAME[b ? b.t : "solar"]} · ${v.name}` : v.name }; }
+  if (tk) { const b = bldOfTech(tk, vi); if (b) [x, y] = bCenter(b); z = 2.1; label = { t: e.k === "difusao" ? T(`${v.name} copia: ${tk.nome}`, `${v.name} copies: ${L(tk.nome)}`) : L(tk.nome), d: L(tk.vida) || "" }; }
+  else if (e.k === "senhor") { const b = D.buildings.find(b => b.v === vi && ["solar", "castelo", "mosteiro"].includes(b.t)); if (b) [x, y] = bCenter(b); z = 2.0; label = { t: L(e.t), d: v.senhor ? `${bName(b ? b.t : "solar")} · ${v.name}` : v.name }; }
   else if (["familia", "chegada", "morte_viajante", "historia"].includes(e.k) && vi === 0) { const b = D.buildings.find(b => b.t === "casa_viajante"); if (b && e.k !== "historia") { [x, y] = bCenter(b); z = 2.2; } }
-  else if (e.k === "relatorio" || e.k === "balanco" || e.k === "opiniao") { label = { t: e.t, d: v.senhor ? `Senhor: ${senhorAt(vi, e.m)}` : v.name }; }
+  else if (e.k === "relatorio" || e.k === "balanco" || e.k === "opiniao") { label = { t: L(e.t), d: v.senhor ? `${T("Senhor", "Lord")}: ${senN(senhorAt(vi, e.m))}` : v.name }; }
   return { x, y, z, label };
 }
 function applyCam(it, now) {
@@ -997,18 +1068,18 @@ function crossMonth(m) {
     if (e.nar) { say(e.x, "n", e.t, { ev: e }); const tk = techOfEvent(e); if (tk) told.add(tk.key + "_" + (e.cv ?? e.v)); }
     else {
       if (e.k === "difusao") { (adot[e.v] = adot[e.v] || []).push(e); continue; }
-      { const tg = evTarget(e); toast(e.t, (e.x && e.x !== e.t) ? (e.x.length > 170 ? e.x.slice(0, 167) + "…" : e.x) : "", m, tg); }
+      { const tg = evTarget(e), et = L(e.t), ex = L(e.x); toast(et, (ex && e.x !== e.t) ? (ex.length > 170 ? ex.slice(0, 167) + "…" : ex) : "", m, tg); }
       if (e.k === "difusao" || e.k === "historia" || e.k === "senhor") { const tg = evTarget(e); if (tg.label) queuePeek(m, tg, tg.label); const tk = techOfEvent(e); if (tk) told.add(tk.key + "_" + e.v); }
     }
   }
   // várias adoções no mesmo mês viram um aviso só por aldeia
   for (const vi in adot) { const es = adot[vi], v = D.villages[vi], tks = es.map(e => techOfEvent(e)).filter(Boolean);
-    const nomes = es.map(e => e.t.split(": ").slice(1).join(": ") || e.t);
-    const tg = evTarget(es[0]); toast(`${v.name} copia de Ashford: ${nomes.length} ${nomes.length > 1 ? "novidades" : "novidade"}`, nomes.join(" · "), m, tg);
+    const nomes = es.map(e => L(e.t).split(": ").slice(1).join(": ") || L(e.t));
+    const tg = evTarget(es[0]); toast(T(`${v.name} copia de Ashford: ${nomes.length} ${nomes.length > 1 ? "novidades" : "novidade"}`, `${v.name} copies Ashford: ${nomes.length} ${nomes.length > 1 ? "new things" : "new thing"}`), nomes.join(" · "), m, tg);
     if (tg.label) queuePeek(m, tg, tg.label); tks.forEach(tk => told.add(tk.key + "_" + vi)); }
-  for (const b of D.buildings) if (b.a === m && m > 3 && BNAME[b.t]) {
+  for (const b of D.buildings) if (b.a === m && m > 3 && bName(b.t)) {
     const tk = BTECH[b.t] ? TECH[BTECH[b.t]] : null; if (tk && told.has(tk.key + "_" + b.v)) continue;
-    const [x, y] = bCenter(b); queuePeek(m, { x, y, z: 2.1 }, { t: `${BNAME[b.t]} · ${D.villages[b.v].name}`, d: tk ? (tk.vida || "") : (BDESC[b.t] || "Construção nova.") });
+    const [x, y] = bCenter(b); queuePeek(m, { x, y, z: 2.1 }, { t: `${bName(b.t)} · ${D.villages[b.v].name}`, d: tk ? (L(tk.vida) || "") : (bDesc(b.t) || T("Construção nova.", "New building.")) });
   }
   for (const d of D.diary) if (d.m === m) say(d.x, "d", dataTxt(m));
 }
@@ -1017,17 +1088,19 @@ function crossMonth(m) {
 let aba = "viajante", selected = null, lastPanel = 0;
 const conteudo = document.getElementById("conteudo");
 document.querySelectorAll("#abas button").forEach(b => b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x === b)); refreshPanel(true); });
-function fmt(n, d = 0) { return n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
+function fmt(n, d = 0) { return n === null || n === undefined ? "–" : Number(n).toLocaleString(T("pt-BR", "en-US"), { maximumFractionDigits: d, minimumFractionDigits: d }); }
 function lifestyle(vi, m) {
-  const base = ["Casa de troncos e palha, um só cômodo, chão de terra; dormem todos juntos perto do fogo.", "Pão escuro de centeio, caldo de couve, raramente carne.",
+  const base = LANG === "en" ? ["A log-and-thatch house, one room, dirt floor; everyone sleeps together by the fire.", "Dark rye bread, cabbage broth, meat only rarely.",
+    "Work from sunrise to sunset; the lord takes part of the harvest.", "Almost no one can read; news comes from the priest and the merchants."] :
+    ["Casa de troncos e palha, um só cômodo, chão de terra; dormem todos juntos perto do fogo.", "Pão escuro de centeio, caldo de couve, raramente carne.",
     "Trabalho do nascer ao pôr do sol; o senhor fica com parte da colheita.", "Quase ninguém sabe ler; as notícias chegam pelo padre e pelos mercadores."];
   const v = D.villages[vi], out = [];
-  if (hasTech(vi, "tijolos", m)) out.push(TECH.tijolos.vida); else out.push(base[0]);
-  if (hasTech(vi, "rotacao", m) || hasTech(vi, "moinho_vento", m)) out.push("Pão de trigo, nabo e queijo; carne no inverno porque o gado sobrevive à neve."); else out.push(base[1]);
-  if (hasTech(vi, "foral", m)) out.push(TECH.foral.vida + " Imposto baixo."); else out.push(vi === 1 && senhorAt(1, m) !== "conselho eleito" ? "Servos presos à terra; o Barão fica com quase um terço da colheita." : base[2]);
-  if (ST[vi].lit[m] > 30) out.push(`${fmt(ST[vi].lit[m])}% sabem ler. ` + (hasTech(vi, "imprensa", m) ? TECH.imprensa.vida : "")); else out.push(base[3]);
+  if (hasTech(vi, "tijolos", m)) out.push(L(TECH.tijolos.vida)); else out.push(base[0]);
+  if (hasTech(vi, "rotacao", m) || hasTech(vi, "moinho_vento", m)) out.push(T("Pão de trigo, nabo e queijo; carne no inverno porque o gado sobrevive à neve.", "Wheat bread, turnips and cheese; meat in winter because the cattle survive the snow.")); else out.push(base[1]);
+  if (hasTech(vi, "foral", m)) out.push(L(TECH.foral.vida) + T(" Imposto baixo.", " Low taxes.")); else out.push(vi === 1 && senhorAt(1, m) !== "conselho eleito" ? T("Servos presos à terra; o Barão fica com quase um terço da colheita.", "Serfs bound to the land; the Baron takes almost a third of the harvest.") : base[2]);
+  if (ST[vi].lit[m] > 30) out.push(`${fmt(ST[vi].lit[m])}% ${T("sabem ler", "can read")}. ` + (hasTech(vi, "imprensa", m) ? L(TECH.imprensa.vida) : "")); else out.push(base[3]);
   const keys = Object.entries(v.techs).filter(([k, mm]) => mm <= m).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter(k => !["tijolos", "imprensa", "foral", "rotacao"].includes(k)).slice(0, 4);
-  keys.forEach(k => TECH[k] && TECH[k].vida && out.push(TECH[k].vida));
+  keys.forEach(k => TECH[k] && TECH[k].vida && out.push(L(TECH[k].vida)));
   return out;
 }
 function senhorAt(vi, m) {
@@ -1041,62 +1114,65 @@ function portrait(age) {
   const [c, g] = mk(10, 15); const L = { tag: "viajante", old: age, skin: "#e7b48a" }; g.drawImage(spPerson(L, 0), 0, 0); return c.toDataURL();
 }
 function familyOf(p) { const kids = PEOPLE.filter(k => k.fa === p.id || k.mo === p.id); return kids; }
-function personLine(p, m) { const a = Math.floor(ageAt(p, Math.min(m, p.d ?? m))); return `${p.first} ${p.last}${alive(p, m) ? `, ${a} anos` : p.b > m ? " (ainda não nasceu)" : ` (†${D.start + Math.floor(p.d / 12)}, ${p.cause})`}`; }
+function personLine(p, m) { const a = Math.floor(ageAt(p, Math.min(m, p.d ?? m))); return `${p.first} ${p.last}${alive(p, m) ? `, ${a} ${T("anos", "years old")}` : p.b > m ? T(" (ainda não nasceu)", " (not yet born)") : ` (†${D.start + Math.floor(p.d / 12)}, ${causeN(p.cause)})`}`; }
 function refreshPanel(force) {
   const now = performance.now(); if (!force && now - lastPanel < 400) return; lastPanel = now; const m = Math.floor(M);
   if (aba === "viajante") {
     const d = BYTAG.viajante, vivo = d && alive(d, m), age = d ? Math.floor(ageAt(d, Math.min(m, d.d ?? m))) : 34;
     const ts = D.traveler.filter(x => x.y <= D.start + Math.floor(m / 12)).pop() || { saved: 0, techs: 0 };
     const techsNow = D.techs.filter(t => t.m <= m).length;
-    let html = `<h3>DANIEL PRADO</h3><img class="portrait" src="${portrait(age)}" alt="Retrato em pixel de Daniel"><div class="kv">
-      <span>Origem</span><span>São Paulo, 2026</span><span>Idade</span><span>${d && m >= 3 ? age + " anos" : "–"}</span>
-      <span>Situação</span><span>${m < 3 ? "ainda em 2026" : vivo ? "vivo" : "morreu em 1371"}</span>
-      <span>No passado há</span><span>${m >= 3 ? Math.max(0, Math.floor((Math.min(m, d.d ?? m) - 3) / 12)) + " anos" : "–"}</span>
-      <span>Invenções</span><span>${techsNow} de ${D.techs.length}</span><span>Vidas salvas*</span><span>${fmt(ts.saved)}</span></div>
-      <div style="clear:both;font-size:10px;color:var(--ink2);margin:4px 0 8px">* mortes que Ashford teria tido com a mortalidade média das vizinhas.</div>`;
-    const fam = []; const ines = BYTAG.ines; if (ines && m >= ines.b) fam.push("Esposa: " + personLine(ines, m) + (m < 40 ? " (ainda não casados)" : ""));
-    if (d) familyOf(d).filter(k => k.b <= m).forEach(k => { fam.push((k.sex === "F" ? "Filha: " : "Filho: ") + personLine(k, m)); familyOf(k).filter(n => n.b <= m).forEach(n => fam.push("&nbsp;&nbsp;Neto(a): " + personLine(n, m))); });
-    if (fam.length) html += `<h3>FAMÍLIA</h3><div style="font-size:12px;line-height:1.5">${fam.slice(0, 14).join("<br>")}${fam.length > 14 ? `<br>… e mais ${fam.length - 14}` : ""}</div>`;
+    let html = `<h3>DANIEL PRADO</h3><img class="portrait" src="${portrait(age)}" alt="${T("Retrato em pixel de Daniel", "Pixel portrait of Daniel")}"><div class="kv">
+      <span>${T("Origem", "From")}</span><span>São Paulo, 2026</span><span>${T("Idade", "Age")}</span><span>${d && m >= 3 ? age + T(" anos", "") : "–"}</span>
+      <span>${T("Situação", "Status")}</span><span>${m < 3 ? T("ainda em 2026", "still in 2026") : vivo ? T("vivo", "alive") : T("morreu em 1371", "died in 1371")}</span>
+      <span>${T("No passado há", "In the past for")}</span><span>${m >= 3 ? Math.max(0, Math.floor((Math.min(m, d.d ?? m) - 3) / 12)) + T(" anos", " years") : "–"}</span>
+      <span>${T("Invenções", "Inventions")}</span><span>${techsNow} ${T("de", "of")} ${D.techs.length}</span><span>${T("Vidas salvas*", "Lives saved*")}</span><span>${fmt(ts.saved)}</span></div>
+      <div style="clear:both;font-size:10px;color:var(--ink2);margin:4px 0 8px">${T("* mortes que Ashford teria tido com a mortalidade média das vizinhas.", "* deaths Ashford would have had at the neighbors' average mortality.")}</div>`;
+    const fam = []; const ines = BYTAG.ines; if (ines && m >= ines.b) fam.push(T("Esposa: ", "Wife: ") + personLine(ines, m) + (m < 40 ? T(" (ainda não casados)", " (not married yet)") : ""));
+    if (d) familyOf(d).filter(k => k.b <= m).forEach(k => { fam.push((k.sex === "F" ? T("Filha: ", "Daughter: ") : T("Filho: ", "Son: ")) + personLine(k, m)); familyOf(k).filter(n => n.b <= m).forEach(n => fam.push("&nbsp;&nbsp;" + T("Neto(a): ", "Grandchild: ") + personLine(n, m))); });
+    if (fam.length) html += `<h3>${T("FAMÍLIA", "FAMILY")}</h3><div style="font-size:12px;line-height:1.5">${fam.slice(0, 14).join("<br>")}${fam.length > 14 ? `<br>… ${T("e mais", "and")} ${fam.length - 14}${T("", " more")}` : ""}</div>`;
     const ds = D.diary.filter(x => x.m <= m).slice(-6).reverse();
-    html += `<h3>DIÁRIO</h3>` + (ds.length ? ds.map(x => `<div class="diario"><b>${dataTxt(x.m)}</b>${x.x}</div>`).join("") : `<div class="ev q">O caderno ainda está em branco.</div>`);
+    html += `<h3>${T("DIÁRIO", "DIARY")}</h3>` + (ds.length ? ds.map(x => `<div class="diario"><b>${dataTxt(x.m)}</b>${L(x.x)}</div>`).join("") : `<div class="ev q">${T("O caderno ainda está em branco.", "The notebook is still blank.")}</div>`);
     conteudo.innerHTML = html;
   } else if (aba === "aldeias") {
     conteudo.innerHTML = D.villages.map((v, vi) => { const s = ST[vi]; const tags = [];
-      if (s.hunger[m] > 15) tags.push(`<span class="tag fome">FOME</span>`); if (S.plague[vi]) tags.push(`<span class="tag peste">PESTE</span>`);
-      if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push(`<span class="tag guerra">GUERRA</span>`); if (hasTech(vi, "foral", m)) tags.push(`<span class="tag livre">VILA LIVRE</span>`);
-      const techs = Object.entries(v.techs).filter(([k, mm]) => mm <= m).map(([k]) => TECH[k].nome);
+      if (s.hunger[m] > 15) tags.push(`<span class="tag fome">${T("FOME", "FAMINE")}</span>`); if (S.plague[vi]) tags.push(`<span class="tag peste">${T("PESTE", "PLAGUE")}</span>`);
+      if (S.wars.some(w => w.to === vi || w.from === vi)) tags.push(`<span class="tag guerra">${T("GUERRA", "WAR")}</span>`); if (hasTech(vi, "foral", m)) tags.push(`<span class="tag livre">${T("VILA LIVRE", "FREE TOWN")}</span>`);
+      const techs = Object.entries(v.techs).filter(([k, mm]) => mm <= m).map(([k]) => L(TECH[k].nome));
       return `<div class="card"><div class="nome"><span class="dot" style="background:${VCOL[vi]}"></span>${v.name}${tags.join("")}</div>
-        <div style="font-size:11px;color:var(--ink2);margin:2px 0 6px">${v.desc}</div><div class="kv">
-        <span>Senhor</span><span>${senhorAt(vi, m)}</span>
-        <span>Habitantes</span><span>${fmt(s.pop[m])} <small style="color:var(--ink2)">(eram ${fmt(s.pop[0])})</small></span>
-        <span>Expectativa de vida</span><span>${fmt(s.e0[m], 1)}</span><span>Mortes antes de 1 ano, por mil</span><span>${fmt(s.inf[m])}</span>
-        <span>Sabem ler</span><span>${fmt(s.lit[m])}%</span><span>Comida guardada</span><span>${fmt(s.food[m], 1)} meses</span>
-        <span>Riqueza por pessoa</span><span>${fmt(s.wealth[m], 1)} moedas</span><span>Força militar</span><span>${fmt(s.army[m])}</span>
-        <span>Colheita por lavrador</span><span>×${fmt(s.farm[m], 2)}</span><span>Novidades do futuro</span><span>${techs.length}</span></div>
+        <div style="font-size:11px;color:var(--ink2);margin:2px 0 6px">${L(v.desc)}</div><div class="kv">
+        <span>${T("Senhor", "Lord")}</span><span>${senN(senhorAt(vi, m))}</span>
+        <span>${T("Habitantes", "Population")}</span><span>${fmt(s.pop[m])} <small style="color:var(--ink2)">(${T("eram", "was")} ${fmt(s.pop[0])})</small></span>
+        <span>${T("Expectativa de vida", "Life expectancy")}</span><span>${fmt(s.e0[m], 1)}</span><span>${T("Mortes antes de 1 ano, por mil", "Deaths before age 1, per 1,000")}</span><span>${fmt(s.inf[m])}</span>
+        <span>${T("Sabem ler", "Can read")}</span><span>${fmt(s.lit[m])}%</span><span>${T("Comida guardada", "Food stored")}</span><span>${fmt(s.food[m], 1)} ${T("meses", "months")}</span>
+        <span>${T("Riqueza por pessoa", "Wealth per person")}</span><span>${fmt(s.wealth[m], 1)} ${T("moedas", "coins")}</span><span>${T("Força militar", "Military strength")}</span><span>${fmt(s.army[m])}</span>
+        <span>${T("Colheita por lavrador", "Harvest per farmer")}</span><span>×${fmt(s.farm[m], 2)}</span><span>${T("Novidades do futuro", "Things from the future")}</span><span>${techs.length}</span></div>
         <ul class="vida">${lifestyle(vi, m).map(x => `<li>${x}</li>`).join("")}</ul>
-        ${vi && techs.length ? `<div style="font-size:11px;color:var(--ink2);margin-top:4px">Copiou de Ashford: ${techs.slice(-5).join(", ")}${techs.length > 5 ? "…" : ""}</div>` : ""}</div>`; }).join("");
+        ${vi && techs.length ? `<div style="font-size:11px;color:var(--ink2);margin-top:4px">${T("Copiou de Ashford", "Copied from Ashford")}: ${techs.slice(-5).join(", ")}${techs.length > 5 ? "…" : ""}</div>` : ""}</div>`; }).join("");
   } else if (aba === "graficos") {
     if (!force && conteudo.dataset.g === "1") { drawCharts(); return; }
     conteudo.dataset.g = "1";
     conteudo.innerHTML = `<div class="leg">${D.villages.map((v, i) => `<span><i class="dot" style="background:${VCOL[i]}"></i>${v.name}</span>`).join("")}</div>` +
-      CHARTS.map((c, i) => `<div class="grafico"><div class="gt"><b>${c.t}</b><small style="color:var(--ink2)">${c.u}</small></div><canvas data-i="${i}" aria-label="${c.t}"></canvas></div>`).join("") +
-      `<button id="bTab">Ver tabela por ano</button><div id="tabela"></div>`;
+      CHARTS.map((c, i) => `<div class="grafico"><div class="gt"><b>${T(c.t, c.te)}</b><small style="color:var(--ink2)">${T(c.u, c.ue)}</small></div><canvas data-i="${i}" aria-label="${T(c.t, c.te)}"></canvas></div>`).join("") +
+      `<button id="bTab">${T("Ver tabela por ano", "Show table by year")}</button><div id="tabela"></div>`;
     conteudo.querySelectorAll(".grafico canvas").forEach(cn => { cn.addEventListener("mousemove", chartHover); cn.addEventListener("mouseleave", () => { hoverX = null; dica.style.display = "none"; drawCharts(); }); });
     document.getElementById("bTab").onclick = () => { const tb = document.getElementById("tabela"); if (tb.innerHTML) { tb.innerHTML = ""; return; }
       const years = []; for (let y = 0; y < 50; y += 5) years.push(y); years.push(49);
-      tb.innerHTML = CHARTS.map(c => `<h3>${c.t}</h3><table><tr><th>Ano</th>${D.villages.map(v => `<th>${v.name}</th>`).join("")}</tr>` + years.map(y => `<tr><td>${D.start + y}</td>${D.villages.map((v, vi) => `<td>${fmt(ST[vi][c.k][y * 12 + 11], c.d || 0)}</td>`).join("")}</tr>`).join("") + `</table>`).join(""); };
+      tb.innerHTML = CHARTS.map(c => `<h3>${T(c.t, c.te)}</h3><table><tr><th>${T("Ano", "Year")}</th>${D.villages.map(v => `<th>${v.name}</th>`).join("")}</tr>` + years.map(y => `<tr><td>${D.start + y}</td>${D.villages.map((v, vi) => `<td>${fmt(ST[vi][c.k][y * 12 + 11], c.d || 0)}</td>`).join("")}</tr>`).join("") + `</table>`).join(""); };
     drawCharts();
   } else if (aba === "cronica") {
     if (!force && conteudo.dataset.cm == m) return; conteudo.dataset.cm = m;
     const evs = D.events.filter(e => e.m <= m).slice().reverse().slice(0, 120);
-    conteudo.innerHTML = evs.map(e => `<div class="ev" data-m="${e.m}"><div class="q">${dataTxt(e.m)}${e.v >= 0 ? " · " + D.villages[e.v].name : ""}</div><div class="t">${e.t}</div><div>${e.x}</div></div>`).join("") || "<div class='q'>Nada aconteceu ainda.</div>";
+    conteudo.innerHTML = evs.map(e => `<div class="ev" data-m="${e.m}"><div class="q">${dataTxt(e.m)}${e.v >= 0 ? " · " + D.villages[e.v].name : ""}</div><div class="t">${L(e.t)}</div><div>${L(e.x)}</div></div>`).join("") || `<div class='q'>${T("Nada aconteceu ainda.", "Nothing has happened yet.")}</div>`;
     conteudo.querySelectorAll(".ev").forEach(el => el.onclick = () => seek(+el.dataset.m));
   }
   if (aba !== "graficos") conteudo.dataset.g = "0";
 }
-const CHARTS = [{ k: "pop", t: "Habitantes", u: "pessoas" }, { k: "e0", t: "Expectativa de vida ao nascer", u: "anos (tábua dos últimos 10 anos)", d: 1 },
-  { k: "inf", t: "Mortes antes de 1 ano", u: "por mil nascidos" }, { k: "lit", t: "Sabem ler", u: "% com 10+ anos" },
-  { k: "wealth", t: "Riqueza", u: "moedas por pessoa", d: 1 }, { k: "army", t: "Força militar", u: "índice" }];
+const CHARTS = [{ k: "pop", t: "Habitantes", u: "pessoas", te: "Population", ue: "people" },
+  { k: "e0", t: "Expectativa de vida ao nascer", u: "anos (tábua dos últimos 10 anos)", d: 1, te: "Life expectancy at birth", ue: "years (last 10 years' life table)" },
+  { k: "inf", t: "Mortes antes de 1 ano", u: "por mil nascidos", te: "Deaths before age 1", ue: "per 1,000 births" },
+  { k: "lit", t: "Sabem ler", u: "% com 10+ anos", te: "Can read", ue: "% aged 10+" },
+  { k: "wealth", t: "Riqueza", u: "moedas por pessoa", d: 1, te: "Wealth", ue: "coins per person" },
+  { k: "army", t: "Força militar", u: "índice", te: "Military strength", ue: "index" }];
 let hoverX = null; const dica = document.getElementById("dica");
 function chartHover(e) { const r = e.target.getBoundingClientRect(); hoverX = (e.clientX - r.left) / r.width; drawCharts();
   const c = CHARTS[+e.target.dataset.i]; const mm = Math.round(hoverX * (NM - 1));
@@ -1123,7 +1199,7 @@ function drawCharts() {
 // ======================================================================= controles
 const tempo = document.getElementById("tempo"), bPlay = document.getElementById("bPlay");
 function setBtn(id, on) { document.getElementById(id).classList.toggle("on", on); }
-function setPlaying(p) { playing = p; bPlay.textContent = p ? "⏸ Pausar" : "▶ Tocar"; if (!p && synth) synth.pause(); else if (synth) synth.resume(); if (curAudio) { if (p) curAudio.play().catch(() => {}); else curAudio.pause(); } }
+function setPlaying(p) { playing = p; bPlay.textContent = p ? T("⏸ Pausar", "⏸ Pause") : T("▶ Tocar", "▶ Play"); if (!p && synth) synth.pause(); else if (synth) synth.resume(); if (curAudio) { if (p) curAudio.play().catch(() => {}); else curAudio.pause(); } }
 bPlay.onclick = () => setPlaying(!playing);
 document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { speed = +b.dataset.v; document.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b)); });
 document.getElementById("bVoz").onclick = (e) => { voiceOn = !voiceOn; setBtn("bVoz", voiceOn); if (!voiceOn) { if (synth) synth.cancel(); if (curAudio) { curAudio.pause(); } if (speaking && !curItem.silent) narEndAt = performance.now() + 1500; } };
@@ -1135,8 +1211,9 @@ tempo.oninput = () => seek(+tempo.value);
 function seek(m) { stopNar(); M = Math.max(0, Math.min(NM - 1, m)); curM = Math.floor(M); updateMonth(curM, true); refreshPanel(true); }
 document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return; if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); } if (e.code === "ArrowRight") seek(Math.floor(M) + 12); if (e.code === "ArrowLeft") seek(Math.floor(M) - 12); });
 // marcas da linha do tempo
-const marcas = document.getElementById("marcas"); const MCOL = { guerra: "#fbb315", peste: "#dc3c3d", epidemia: "#dc3c3d", tecnologia: "#8fd0ff", familia: "#f4efe0", revolta: "#fbb315", morte_viajante: "#f2c14e", fome: "#f18a59", relatorio: "#9c9c9c", balanco: "#f2c14e", opiniao: "#c9a0ff", senhor: "#c9a0ff", interacao: "#7cc455" };
-D.events.forEach(e => { if (!MCOL[e.k] || e.k === "difusao" || (e.k === "relatorio" && e.v > 0)) return; const i = document.createElement("i"); i.style.left = (e.m / (NM - 1) * 100) + "%"; i.style.background = MCOL[e.k]; i.title = `${dataTxt(e.m)} · ${e.t}`; i.onclick = () => seek(e.m); marcas.appendChild(i); });
+const marcas = document.getElementById("marcas"); function buildMarks() { marcas.innerHTML = ""; const MCOL = { guerra: "#fbb315", peste: "#dc3c3d", epidemia: "#dc3c3d", tecnologia: "#8fd0ff", familia: "#f4efe0", revolta: "#fbb315", morte_viajante: "#f2c14e", fome: "#f18a59", relatorio: "#9c9c9c", balanco: "#f2c14e", opiniao: "#c9a0ff", senhor: "#c9a0ff", interacao: "#7cc455" };
+D.events.forEach(e => { if (!MCOL[e.k] || e.k === "difusao" || (e.k === "relatorio" && e.v > 0)) return; const i = document.createElement("i"); i.style.left = (e.m / (NM - 1) * 100) + "%"; i.style.background = MCOL[e.k]; i.title = `${dataTxt(e.m)} · ${L(e.t)}`; i.onclick = () => seek(e.m); marcas.appendChild(i); }); }
+buildMarks();
 
 // arrastar e zoom
 let drag = null;
@@ -1151,12 +1228,12 @@ function clickAt(x, y) {
   const a = agentAt(x, y); const m = Math.floor(M);
   if (a) { selected = a.p; const p = a.p, v = D.villages[a.vi]; const job = jobAt(p, m); const pai = p.fa !== null ? PEOPLE[p.fa] : null, mae = p.mo !== null ? PEOPLE[p.mo] : null, sp = p.sp !== null ? PEOPLE[p.sp] : null;
     const kids = familyOf(p).filter(k => k.b <= m); const moves = []; for (let i = 0; i < p.res.length; i += 2) { const pid = p.res[i + 1]; if (pid >= 0) { const vv = PLOTS[pid].v; if (!moves.length || moves[moves.length - 1] !== vv) moves.push(vv); } }
-    dica.innerHTML = `<b style="color:var(--gold)">${p.first} ${p.last}</b><br>${Math.floor(ageAt(p, m))} anos · ${ageAt(p, m) < 13 ? "criança" : JOBN[job] || job || "–"}<br>Mora em ${v.name}${moves.length > 1 ? ` (veio de ${D.villages[moves[0]].name})` : ""}
-      ${p.lit !== null && p.lit <= m ? "<br>Sabe ler" : ""}${pai ? `<br>Pai: ${pai.first} ${pai.last}` : ""}${mae ? `<br>Mãe: ${mae.first} ${mae.last}` : ""}${sp ? `<br>Cônjuge: ${sp.first}` : ""}${kids.length ? `<br>Filhos: ${kids.length}` : ""}
-      ${p.d !== null ? `<br><small style="color:var(--ink2)">Vai morrer em ${D.start + Math.floor(p.d / 12)} (${p.cause})</small>` : ""}`;
+    dica.innerHTML = `<b style="color:var(--gold)">${p.first} ${p.last}</b><br>${Math.floor(ageAt(p, m))} ${T("anos", "years old")} · ${ageAt(p, m) < 13 ? T("criança", "child") : jobN(job) || "–"}<br>${T("Mora em", "Lives in")} ${v.name}${moves.length > 1 ? ` (${T("veio de", "came from")} ${D.villages[moves[0]].name})` : ""}
+      ${p.lit !== null && p.lit <= m ? `<br>${T("Sabe ler", "Can read")}` : ""}${pai ? `<br>${T("Pai", "Father")}: ${pai.first} ${pai.last}` : ""}${mae ? `<br>${T("Mãe", "Mother")}: ${mae.first} ${mae.last}` : ""}${sp ? `<br>${T("Cônjuge", "Spouse")}: ${sp.first}` : ""}${kids.length ? `<br>${T("Filhos", "Children")}: ${kids.length}` : ""}
+      ${p.d !== null ? `<br><small style="color:var(--ink2)">${T("Vai morrer em", "Will die in")} ${D.start + Math.floor(p.d / 12)} (${causeN(p.cause)})</small>` : ""}`;
     dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, x + 14) + "px"; dica.style.top = (y + 10) + "px"; return; }
   const b = bldAt(x, y);
-  if (b) { const tk = BTECH[b.t] && TECH[BTECH[b.t]]; dica.innerHTML = `<b style="color:var(--gold)">${BNAME[b.t] || b.t}</b> · ${D.villages[b.v].name}${b.a ? `<br><small>desde ${dataTxt(b.a)}</small>` : ""}${tk ? `<br>${tk.texto}` : ""}`; dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, x + 14) + "px"; dica.style.top = (y + 10) + "px"; return; }
+  if (b) { const tk = BTECH[b.t] && TECH[BTECH[b.t]]; dica.innerHTML = `<b style="color:var(--gold)">${bName(b.t) || b.t}</b> · ${D.villages[b.v].name}${b.a ? `<br><small>${T("desde", "since")} ${dataTxt(b.a)}</small>` : ""}${tk ? `<br>${L(tk.texto)}` : ""}`; dica.style.display = "block"; dica.style.left = Math.min(innerWidth - 290, x + 14) + "px"; dica.style.top = (y + 10) + "px"; return; }
   dica.style.display = "none"; selected = null;
 }
 function hoverAt(e) { if (e.target !== cv) return; cv.style.cursor = agentAt(e.clientX, e.clientY) ? "pointer" : "grab"; }
@@ -1168,10 +1245,10 @@ function loop(ts) {
   // só a fala segura o tempo; as passagens rápidas da câmera não
   const holding = waitNar && ((speaking && !curItem.silent) || narQueue.some(x => !x.silent));
   if (playing && !holding) { M += dt * speed / MONTH_SEC; if (M >= END_M) { M = END_M; if (!speaking && !narQueue.length) setPlaying(false); } }
-  velInfo.classList.toggle("parado", playing && holding); velInfo.textContent = playing && holding ? "⏸ narrando…" : `${speed}× · ${fmtAno(12 * MONTH_SEC / speed)} por ano`;
+  velInfo.classList.toggle("parado", playing && holding); velInfo.textContent = playing && holding ? T("⏸ narrando…", "⏸ narrating…") : `${speed}× · ${fmtAno(12 * MONTH_SEC / speed)} ${T("por ano", "per year")}`;
   const mi = Math.floor(M);
   if (mi !== curM) { const prev = curM; curM = mi; updateMonth(mi, false); if (prev >= 0 && mi > prev && mi - prev < 4) for (let k = prev + 1; k <= mi; k++) crossMonth(k); tempo.value = mi;
-    document.getElementById("data").textContent = dataTxt(mi); document.getElementById("ano").textContent = `ano ${Math.floor(mi / 12) + 1} de 50`; }
+    document.getElementById("data").textContent = dataTxt(mi); document.getElementById("ano").textContent = T(`ano ${Math.floor(mi / 12) + 1} de 50`, `year ${Math.floor(mi / 12) + 1} of 50`); }
   stepAgents(dt); stepCarts(dt * Math.min(4, speed));
   // câmera
   if (follow) { const d = BYTAG.viajante && agents.get(BYTAG.viajante.id); if (d) { cam.x += (d.x - cam.x) * Math.min(1, dt * 3); cam.y += (d.y - cam.y) * Math.min(1, dt * 3); } }
@@ -1189,7 +1266,7 @@ function loop(ts) {
 const [vcx, vcy] = centerOf(0); focus(vcx, vcy + 40, 1.4, true);
 seek(0);
 document.getElementById("data").textContent = dataTxt(0);
-if (START_M > 3 || END_M < NM - 1) { const el = document.getElementById("introTeste"); el.style.display = "block"; el.textContent = `Trecho de teste: de ${dataTxt(START_M)} a ${dataTxt(END_M)}.`; }
+if (START_M > 3 || END_M < NM - 1) { const el = document.getElementById("introTeste"); el.style.display = "block"; el.textContent = T(`Trecho de teste: de ${dataTxt(START_M)} a ${dataTxt(END_M)}.`, `Test excerpt: from ${dataTxt(START_M)} to ${dataTxt(END_M)}.`); }
 document.getElementById("bComecar").onclick = () => {
   document.getElementById("intro").style.display = "none";
   if (synth) { const u = new SpeechSynthesisUtterance(" "); synth.speak(u); }
@@ -1200,6 +1277,63 @@ document.getElementById("bComecar").onclick = () => {
   // narra as aberturas do mês 3 (abril de 1326)
   setPlaying(true);
 };
+// ======================================================================= idioma da interface
+const UI = [ // [seletor, propriedade, português, inglês]
+  ["#uTitulo", "textContent", "O VIAJANTE DE 2026", "THE TRAVELER FROM 2026"],
+  ["#bVoz", "textContent", "🔊 Voz", "🔊 Voice"], ["#bVoz", "title", "Narração por voz", "Voice narration"],
+  ["#bEspera", "textContent", "⏸ Esperar narração", "⏸ Wait for narration"], ["#bEspera", "title", "O tempo para enquanto o narrador fala", "Time stops while the narrator speaks"],
+  ["#bSeguir", "textContent", "🎯 Seguir Daniel", "🎯 Follow Daniel"], ["#bSeguir", "title", "A câmera segue o viajante", "The camera follows the traveler"],
+  ["#bCam", "textContent", "🎬 Câmera automática", "🎬 Auto camera"], ["#bCam", "title", "A câmera vai até onde a história acontece", "The camera goes where the story happens"],
+  ["#bMusica", "textContent", "♪ Música", "♪ Music"], ["#bMusica", "title", "Música de alaúde", "Lute music"],
+  ["#bPlay", "title", "Tocar / pausar (espaço)", "Play / pause (space)"], ["#velInfo", "title", "Quanto tempo leva um ano da história", "How long one year of the story takes"],
+  ["#uNarr", "textContent", "Narrador", "Narrator"], ["#selD", "title", "Voz de Daniel (diário)", "Daniel's voice (diary)"],
+  ["[data-aba=viajante]", "textContent", "Viajante", "Traveler"], ["[data-aba=aldeias]", "textContent", "Aldeias", "Villages"],
+  ["[data-aba=graficos]", "textContent", "Gráficos", "Charts"], ["[data-aba=cronica]", "textContent", "Crônica", "Chronicle"],
+  ["#uH1", "textContent", "O Viajante de 2026", "The Traveler from 2026"], ["#bComecar", "textContent", "▶ Começar a história", "▶ Start the story"],
+  ["#bLangIntro", "textContent", "🌐 English", "🌐 Português"], ["#tempo", "aria-label", "Mês da simulação", "Simulation month"],
+];
+function applyLang() {
+  document.documentElement.lang = T("pt-BR", "en");
+  document.title = T("O Viajante de 2026 — Ashford, 1326–1375", "The Traveler from 2026 — Ashford, 1326–1375");
+  for (const [sel, prop, pt, en] of UI) document.querySelectorAll(sel).forEach(el => { if (prop === "textContent") el.textContent = T(pt, en); else el.setAttribute(prop, T(pt, en)); });
+  document.getElementById("introPT").style.display = LANG === "pt" ? "" : "none"; document.getElementById("introEN").style.display = LANG === "en" ? "" : "none";
+  document.getElementById("selLang").value = LANG;
+  document.getElementById("vozInfo").style.display = LANG === "pt" && AUD ? "inline" : "none";
+  bPlay.textContent = playing ? T("⏸ Pausar", "⏸ Pause") : T("▶ Tocar", "▶ Play");
+  document.getElementById("data").textContent = dataTxt(Math.max(0, curM)); document.getElementById("ano").textContent = T(`ano ${Math.max(0, curM) / 12 + 1 | 0} de 50`, `year ${Math.max(0, curM) / 12 + 1 | 0} of 50`);
+  if (START_M > 3 || END_M < NM - 1) document.getElementById("introTeste").textContent = T(`Trecho de teste: de ${dataTxt(START_M)} a ${dataTxt(END_M)}.`, `Test excerpt: from ${dataTxt(START_M)} to ${dataTxt(END_M)}.`);
+}
+function setLang(l) {
+  if (l === "en" && !HAS_EN) l = "pt"; if (l === LANG) return;
+  LANG = l; localStorage.setItem("lang", l); LCACHE.clear();
+  // o trecho que está sendo narrado recomeça no idioma novo
+  const it = speaking && curItem && !curItem.silent ? curItem : null; if (synth) synth.cancel();
+  if (it) { endNar(); narQueue.unshift(it); }
+  avisosEl.innerHTML = ""; callout = null; dica.style.display = "none";
+  loadVoices(); syncVoiceUI(); applyLang(); buildMarks(); refreshPanel(true);
+}
+document.getElementById("selLang").onchange = (e) => setLang(e.target.value);
+document.getElementById("bLangIntro").onclick = () => setLang(LANG === "en" ? "pt" : "en");
+if (!HAS_EN) { document.getElementById("selLang").style.display = "none"; document.getElementById("bLangIntro").style.display = "none"; }
+applyLang();
+if (LIMPO) {
+  document.body.classList.add("limpo");
+  document.getElementById("toqueS").textContent = T("Toque na tela para começar", "Tap the screen to start");
+  document.getElementById("toqueT").textContent = T("O VIAJANTE DE 2026", "THE TRAVELER FROM 2026");
+  const toque = document.getElementById("toque");
+  toque.onclick = () => {
+    toque.style.display = "none";
+    const first = AUD && Object.values(AUD.files)[0];
+    if (first) { recEl.muted = true; recEl.src = first; recEl.play().then(() => { recEl.pause(); recEl.muted = false; }).catch(() => { recEl.muted = false; }); }
+    if (!musicOn) document.getElementById("bMusica").click();
+    document.getElementById("bComecar").click();
+    try { const el = document.documentElement; const r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+    try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request("screen").catch(() => {}); lock(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") lock(); }); } } catch (e) {}
+    setTimeout(resize, 400);
+  };
+  // tocar no mapa depois de começar pausa e continua
+  cv.addEventListener("click", () => { if (document.getElementById("toque").style.display === "none") setPlaying(!playing); });
+}
 requestAnimationFrame(loop);
 </script>
 </body>
